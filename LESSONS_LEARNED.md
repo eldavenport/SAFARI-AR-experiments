@@ -1,0 +1,48 @@
+# Lessons learned
+
+## Stage 1 set-up (2026-11-20)
+- Non-00 UTC starts are already supported by the SAFARI-DA drivers: 29 of the 40 lead144 cases peak at 06/12/18 UTC
+  and START keeps the hour (`t255_common.py:151`); the ocean starts at 00 UTC of the start date (GLORYS is daily,
+  `prefetch_02_t255_data.py:28`).
+- JCM's initial/verification data come from the WB2 ERA5 store ending 2023-01-10T18, so with 10-day screens starting
+  144 h before the peak the last allowed peak is 2023-01-06T18 (`era5_candidates/common.py`).
+- Candidate rule (user 2026-11-20): no time gap between cases; a track is the same AR as an already chosen one if,
+  at its peak time, IPART's linking distance (min of forward/backward Hausdorff, 7 anchors; AR_tracer.getDistMatrix)
+  is <= 1200 km. No cluster IDs.
+- Track peak = record with the largest half-max core mean |IVT| (the quantity of the JCM cost), not IPART's
+  `strength` (AR-mean IVT).
+- Season records are pickled, not CSV: pandas writes numpy arrays (axes, contours) with numpy's repr, which elides
+  arrays over 1000 elements, so a CSV round trip can lose contour points.
+- acpu jobs must name a QoS: `--qos=cpu-normal` (sbatch Error 15 without it; SAFARI-DA's acpu scripts use it).
+- IPART memory grows with the loaded period: peak RSS 12.6 GB for 89 days, 15.1 GB for 103 days of 1-deg 6-hourly
+  global IVT (jobs 36045761_0, 36045760_13); 187-day seasons were OOM-killed at 15 GB. Sized at 38.4 GB.
+
+## Stage 1 result (jobs 36045760, 36046022, 36046023; 2026-11-20)
+- 14 seasons in 9-27 min each at 38.4 GB (peak RSS up to 27.6 GB for full seasons, matching the 0.147 GB/day
+  estimate). 3332 NH tracks, 1153 with an Oct-Mar peak centroid in 140-250E, 10-65N.
+- 70 candidates chosen strongest first; the same-AR check skipped none. Peak core-mean IVT 877-1296 kg m-1 s-1.
+- Strongest-first concentrates the sample: 33 of 70 peaks in October (Nov 12, Dec 14, Jan 8, Feb 3, Mar 0);
+  centroid longitude median 160E (IQR 153-173E, max 212E); latitude median 35N (24-46N); length median 3494 km.
+- Trial check: the SAFARI-DA pnw_2022-12-18 AR is track 2022-10-01_260 with its core-mean peak at 2022-12-27 00 UTC
+  (the existing case's ERA5 peak); it is candidate npac_2022-12-27_00.
+
+## Stage 1 re-selection by region (jobs 36047976, 36047977; 2026-11-20)
+- Superseded the strongest-first list above: region strata on the window-mean axis-midpoint longitude (terciles
+  165.5E / 198.6E), non-relaxed peaks, 24/23/23 per region; peak IVT 784-1296; still 31 of 70 in October.
+  Analyses and figures: supporting_info/README.md (S1-S4).
+- 147 of 1033 eligible tracks have a >= 30 deg centroid jump in one 6-h step (IPART centroid/linking artefacts);
+  they make spurious "westward" lifetime shifts. Longitudes along a track must be unwrapped across 0/360 too.
+- cartopy (0.26) added to the safari-ar env for maps; Natural Earth coastlines download on first use from the
+  compute node.
+
+## Track coherence and landfall (jobs 36048534, 36048535; 2026-11-20)
+- IPART centroids jump when an AR grows or merges at one end (pnw_2022-12-18: 1301 km in 6 h while lengthening by
+  3875 km), so a plain 1200 km centroid-step limit rejects real ARs (338 of 1033 tracks, 14 SAFARI-DA cases). Rule A
+  (step > 1200 km + |dL|/2 anywhere on the track) removes 111 tracks and separates cleanly (supporting_info S6).
+- Final pool 922, terciles 167.0E / 196.3E, 70 candidates (24/23/23), peak core IVT 795-1296.
+- First land contact minus core-IVT peak (pool medians +63 / +24 / 0 h, west / central / east): western and central
+  ARs peak offshore before contact; eastern ones peak within a day of contact, 48 % after it. 47 of 70
+  candidates reach land, 5 at their peak. Only 3 of the 40 SAFARI-DA coastal cases are chosen: they rank lower by
+  AR-core intensity than by single-point coastal |IVT| (supporting_info S5).
+- `groupby(...).apply(f)` returning ndarrays does not align back to rows; compute shifted columns with
+  `shift` on a sorted frame instead.

@@ -1,0 +1,6 @@
+**.pkl
+**.nc
+**.npz
+__pycache__/
+.pytest_cache/
+logs/*.out
