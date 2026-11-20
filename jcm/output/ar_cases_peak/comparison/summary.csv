@@ -1,0 +1,41 @@
+case,region,peak_found,peak_hour,peak_lat,peak_lon,peak_ivt,mask_land_share,era5_era5_peak_hour,era5_era5_peak_lat,era5_era5_peak_lon,era5_era5_peak_ivt,J_precip_peak,J_ivt_peak,drop_reason
+pnw_2022-12-18,pnw,True,224,46.58,235.8,790.2,0.5329,216,43,235,1268,11.08,412.3,
+pnw_2016-10-17,,False,,,,,,228,43,235,1208,,,no maximum inside the accepted window
+pnw_2017-02-07,pnw,True,198,48.92,234.4,1034,0.4935,216,43,235,1107,16.32,572,
+pnw_2021-01-04,,False,,,,,,222,43,235,1104,,,no maximum inside the accepted window
+pnw_2017-11-13,,False,,,,,,210,45,235,1098,,,no maximum inside the accepted window
+pnw_2016-10-05,pnw,True,209,48.92,234.4,588.7,0.4935,216,42,235,1441,8.409,496.1,
+pnw_2021-10-15,pnw,True,218,44.24,235.8,1591,0.4889,228,39,236,1225,20.64,639.1,
+norcal_2014-12-02,norcal,True,187,40.49,235.3,945.3,0.3847,228,39,236,1193,13.59,409.8,
+norcal_2010-10-15,,False,,,,,,228,40,235,1165,,,no maximum inside the accepted window
+norcal_2012-11-23,,False,,,,,,222,40,235,1021,,,no maximum inside the accepted window
+socal_2019-02-05,,False,,,,,,228,33,242,1045,,,no maximum inside the accepted window
+norcal_2022-12-31,norcal,True,181,40.49,235.3,1490,0.3847,228,36,238,842.7,22.02,591.2,
+norcal_2019-01-24,norcal,True,168,37.69,237.2,692.1,0.4506,228,35,239,838.8,12.7,309.1,
+socal_2010-01-13,,False,,,,,,210,32,243,836.9,,,no maximum inside the accepted window
+norcal_2017-01-14,norcal,True,221,40.49,235.3,1296,0.3847,216,33,242,821.1,21.72,654.1,
+pnw_2016-03-01,,False,,,,,,216,45,235,1090,,,no maximum inside the accepted window
+pnw_2015-01-28,,False,,,,,,222,43,235,1058,,,no maximum inside the accepted window
+pnw_2017-10-13,,False,,,,,,222,45,235,1058,,,no maximum inside the accepted window
+pnw_2010-10-25,,False,,,,,,180,47,235,1014,,,no maximum inside the accepted window
+pnw_2012-11-11,pnw,True,214,43.3,235.3,1179,0.4414,210,44,235,1008,17.1,406.1,
+norcal_2012-01-12,norcal,True,207,38.15,236.7,1026,0.4314,216,40,235,1016,20.35,555.6,
+pnw_2015-12-01,pnw,True,192,43.3,235.3,1125,0.4414,222,42,235,1010,12.4,518.3,
+norcal_2016-12-31,,False,,,,,,210,39,236,1003,,,no maximum inside the accepted window
+pnw_2021-10-26,pnw,True,182,47.98,235.3,535.8,0.5364,216,42,235,965.6,3.819,250,
+pnw_2016-01-04,pnw,True,193,43.3,235.3,760.9,0.4414,216,42,235,953.7,11.33,301,
+socal_2010-12-11,,False,,,,,,210,35,239,816.5,,,no maximum inside the accepted window
+socal_2019-01-08,,False,,,,,,222,36,238,761.2,,,no maximum inside the accepted window
+norcal_2021-12-15,norcal,True,200,37.22,237.2,915.9,0.4193,228,32,243,731.2,12.81,458,
+pnw_2014-02-19,pnw,True,189,43.3,235.3,618.3,0.4414,228,35,239,726.9,7.888,281.8,
+norcal_2011-09-26,norcal,True,162,40.49,235.3,625.5,0.3847,228,35,239,716.2,2.985,376.6,
+pnw_2011-11-14,pnw,True,198,47.98,235.3,1128,0.5364,222,44,235,990,20.37,494.1,
+pnw_2012-10-07,pnw,True,183,48.45,235.3,1237,0.554,216,43,235,988.5,19.3,510.7,
+pnw_2014-03-01,pnw,True,197,46.11,235.8,849.1,0.5178,192,45,235,982.8,14.15,391.9,
+pnw_2022-10-27,,False,,,,,,222,43,235,970.7,,,no maximum inside the accepted window
+norcal_2012-10-22,,False,,,,,,228,42,235,915,,,no maximum inside the accepted window
+norcal_2010-12-21,,False,,,,,,192,40,235,897.4,,,no maximum inside the accepted window
+pnw_2015-12-13,pnw,True,150,44.24,235.8,923.7,0.4889,228,37,237,890.7,13.71,340.3,
+norcal_2016-12-06,norcal,True,197,41.43,235.8,941.8,0.4556,210,41,235,849.1,21.63,372.3,
+socal_2017-12-31,,False,,,,,,222,35,239,704.8,,,no maximum inside the accepted window
+socal_2018-03-14,socal,True,187,36.75,238.1,903.1,0.4723,210,33,242,666.6,12.81,473.5,

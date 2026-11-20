@@ -46,3 +46,23 @@
   AR-core intensity than by single-point coastal |IVT| (supporting_info S5).
 - `groupby(...).apply(f)` returning ndarrays does not align back to rows; compute shifted columns with
   `shift` on a sorted frame instead.
+
+## Stage 2 port (2026-11-20)
+- The jcm-jem-veros env imports jcm/jem/veros as editable installs of SAFARI-DA's `jcm_jem_veros/upstream/*`
+  (site-packages `__editable___*_finder.py` MAPPING), so this repo shares SAFARI-DA's checkouts; `jcm/check_upstream.sh`
+  pins them instead of a second clone and env.
+- SAFARI-DA's lead144 results (2026-11-16) predate its 2026-11-19 upstream update, which stops results reproducing to
+  round-off (SAFARI-DA LESSONS 2026-11-19); the port check is therefore a tolerance check (J < 0.5 %, dJ/dT
+  correlation > 0.95; user 2026-11-20), and its run becomes the exact reference for later changes.
+- SAFARI-DA's test_fpv.py imports 7 analysis scripts of the old suite at test time (13 tests); they fail with
+  ModuleNotFoundError unless those scripts are present.
+- Port check job 36049141 (+ check 36049142, FAIL; 2026-11-20): the ported lead144 run of pnw_2022-12-18 on the
+  current stack is clean (tests pass, all fields finite, J_sweep = J_forecast exactly, 46 min on the full RTX) but
+  does not match SAFARI-DA's 2026-11-16 run: the forecasts drift apart (North Pacific |IVT| field correlation 1.000 /
+  0.993 / 0.975 / 0.966 / 0.938 at 24 / 72 / 120 / 138 / 192 h; RMS difference 0.4 / 8 / 16 / 18 / 24 %), and the JCM
+  peak moves from hour 139 at 43.30N (1186 kg m-1 s-1) to hour 137 at 45.18N (1108). The 2026-11-19 upstream update
+  (with SPEEDY land prescribed by default) therefore changes 6-day forecasts far more than SAFARI-DA's 36-h smoke test
+  (J 0.2 %) suggested; the 0.5 % J tolerance was built on that and is not a valid port test. SAFARI-DA's lead144
+  results are old-stack results.
+- Stage 2 closed on the static diff (one Python path line) plus the clean run 36049141, kept as the current-stack
+  reference; no repeat run (user 2026-11-20).

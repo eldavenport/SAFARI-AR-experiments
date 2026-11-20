@@ -7,7 +7,7 @@ validation (FPV) runs, analysis in straightened AR coordinates. Tools: `SAFARI-A
 | Stage | Directory | Content |
 |---|---|---|
 | 1 | `era5_candidates/` | IPART on ERA5 (Oct-Mar, 2010-2023), 70 North Pacific candidates, strongest first within 3 longitude regions -> `output/era5_candidates/ar_cases.json` |
-| 2 | (to come) | port of the JCM-JEM-Veros drivers from SAFARI-DA, fidelity check on one lead144 case |
+| 2 | `jcm/` | JCM-JEM-Veros drivers ported from SAFARI-DA 66fd8dc (`jcm/README.md`), port check on lead144 case pnw_2022-12-18 |
 | 3 | (to come) | 10-day JCM forward screen, IPART on JCM, 50 valid cases, frozen cost weights |
 | 4-5 | (to come) | adjoint + FPV with the AR-core cost; straightened-space analysis |
 

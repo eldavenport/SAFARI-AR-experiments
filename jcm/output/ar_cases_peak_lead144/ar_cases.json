@@ -1,0 +1,454 @@
+{
+ "source": "rank_ar_peaks_era5.py",
+ "days": 10,
+ "peak_search_hours": [
+  120.0,
+  240.0
+ ],
+ "peak_accept_hours": [
+  144.0,
+  228.0
+ ],
+ "regions": {
+  "pnw": {
+   "land": {
+    "lat": [
+     43.0,
+     49.0
+    ],
+    "lon": [
+     236.0,
+     241.0
+    ]
+   },
+   "ocean": {
+    "lat": [
+     43.0,
+     49.0
+    ],
+    "lon": [
+     228.0,
+     236.0
+    ]
+   }
+  },
+  "norcal": {
+   "land": {
+    "lat": [
+     37.0,
+     43.0
+    ],
+    "lon": [
+     235.5,
+     240.0
+    ]
+   },
+   "ocean": {
+    "lat": [
+     37.0,
+     43.0
+    ],
+    "lon": [
+     229.0,
+     237.0
+    ]
+   }
+  },
+  "socal": {
+   "land": {
+    "lat": [
+     32.0,
+     37.0
+    ],
+    "lon": [
+     238.0,
+     243.5
+    ]
+   },
+   "ocean": {
+    "lat": [
+     32.0,
+     37.0
+    ],
+    "lon": [
+     232.0,
+     240.0
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "pnw_2022-12-18",
+   "region": "pnw",
+   "start": "2022-12-18",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1267.8
+  },
+  {
+   "id": "pnw_2016-10-17",
+   "region": "pnw",
+   "start": "2016-10-17",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1208.4
+  },
+  {
+   "id": "pnw_2017-02-07",
+   "region": "pnw",
+   "start": "2017-02-07",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1107.1
+  },
+  {
+   "id": "pnw_2021-01-04",
+   "region": "pnw",
+   "start": "2021-01-04",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1104.0
+  },
+  {
+   "id": "pnw_2017-11-13",
+   "region": "pnw",
+   "start": "2017-11-13",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 45.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1098.0
+  },
+  {
+   "id": "pnw_2016-10-05",
+   "region": "norcal",
+   "start": "2016-10-05",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 42.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1441.4,
+   "era5_id": "norcal_2016-10-05"
+  },
+  {
+   "id": "pnw_2021-10-15",
+   "region": "norcal",
+   "start": "2021-10-15",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 39.0,
+   "era5_peak_lon": 236.0,
+   "era5_peak_ivt": 1225.1,
+   "era5_id": "norcal_2021-10-15"
+  },
+  {
+   "id": "norcal_2014-12-02",
+   "region": "norcal",
+   "start": "2014-12-02",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 39.0,
+   "era5_peak_lon": 236.0,
+   "era5_peak_ivt": 1193.4
+  },
+  {
+   "id": "norcal_2010-10-15",
+   "region": "norcal",
+   "start": "2010-10-15",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 40.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1164.9
+  },
+  {
+   "id": "norcal_2012-11-23",
+   "region": "norcal",
+   "start": "2012-11-23",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 40.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1020.9
+  },
+  {
+   "id": "socal_2019-02-05",
+   "region": "socal",
+   "start": "2019-02-05",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 33.0,
+   "era5_peak_lon": 242.0,
+   "era5_peak_ivt": 1044.6
+  },
+  {
+   "id": "norcal_2022-12-31",
+   "region": "socal",
+   "start": "2022-12-31",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 36.0,
+   "era5_peak_lon": 238.0,
+   "era5_peak_ivt": 842.7,
+   "era5_id": "socal_2022-12-31"
+  },
+  {
+   "id": "norcal_2019-01-24",
+   "region": "socal",
+   "start": "2019-01-24",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 35.0,
+   "era5_peak_lon": 239.0,
+   "era5_peak_ivt": 838.8,
+   "era5_id": "socal_2019-01-24"
+  },
+  {
+   "id": "socal_2010-01-13",
+   "region": "socal",
+   "start": "2010-01-13",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 32.0,
+   "era5_peak_lon": 243.0,
+   "era5_peak_ivt": 836.9
+  },
+  {
+   "id": "norcal_2017-01-14",
+   "region": "socal",
+   "start": "2017-01-14",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 33.0,
+   "era5_peak_lon": 242.0,
+   "era5_peak_ivt": 821.1,
+   "era5_id": "socal_2017-01-14"
+  },
+  {
+   "id": "pnw_2016-03-01",
+   "region": "pnw",
+   "start": "2016-03-01",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 45.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1090.4
+  },
+  {
+   "id": "pnw_2015-01-28",
+   "region": "pnw",
+   "start": "2015-01-28",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1057.8
+  },
+  {
+   "id": "pnw_2017-10-13",
+   "region": "pnw",
+   "start": "2017-10-13",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 45.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1057.6
+  },
+  {
+   "id": "pnw_2010-10-25",
+   "region": "pnw",
+   "start": "2010-10-25",
+   "era5_peak_hour": 180.0,
+   "era5_peak_lat": 47.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1013.9
+  },
+  {
+   "id": "pnw_2012-11-11",
+   "region": "pnw",
+   "start": "2012-11-11",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 44.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1007.5
+  },
+  {
+   "id": "norcal_2012-01-12",
+   "region": "norcal",
+   "start": "2012-01-12",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 40.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1016.4
+  },
+  {
+   "id": "pnw_2015-12-01",
+   "region": "norcal",
+   "start": "2015-12-01",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 42.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 1010.1,
+   "era5_id": "norcal_2015-12-01"
+  },
+  {
+   "id": "norcal_2016-12-31",
+   "region": "norcal",
+   "start": "2016-12-31",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 39.0,
+   "era5_peak_lon": 236.0,
+   "era5_peak_ivt": 1003.0
+  },
+  {
+   "id": "pnw_2021-10-26",
+   "region": "norcal",
+   "start": "2021-10-26",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 42.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 965.6,
+   "era5_id": "norcal_2021-10-26"
+  },
+  {
+   "id": "pnw_2016-01-04",
+   "region": "norcal",
+   "start": "2016-01-04",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 42.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 953.7,
+   "era5_id": "norcal_2016-01-04"
+  },
+  {
+   "id": "socal_2010-12-11",
+   "region": "socal",
+   "start": "2010-12-11",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 35.0,
+   "era5_peak_lon": 239.0,
+   "era5_peak_ivt": 816.5
+  },
+  {
+   "id": "socal_2019-01-08",
+   "region": "socal",
+   "start": "2019-01-08",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 36.0,
+   "era5_peak_lon": 238.0,
+   "era5_peak_ivt": 761.2
+  },
+  {
+   "id": "norcal_2021-12-15",
+   "region": "socal",
+   "start": "2021-12-15",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 32.0,
+   "era5_peak_lon": 243.0,
+   "era5_peak_ivt": 731.2,
+   "era5_id": "socal_2021-12-15"
+  },
+  {
+   "id": "pnw_2014-02-19",
+   "region": "socal",
+   "start": "2014-02-19",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 35.0,
+   "era5_peak_lon": 239.0,
+   "era5_peak_ivt": 726.9,
+   "era5_id": "socal_2014-02-19"
+  },
+  {
+   "id": "norcal_2011-09-26",
+   "region": "socal",
+   "start": "2011-09-26",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 35.0,
+   "era5_peak_lon": 239.0,
+   "era5_peak_ivt": 716.2,
+   "era5_id": "socal_2011-09-26"
+  },
+  {
+   "id": "pnw_2011-11-14",
+   "region": "pnw",
+   "start": "2011-11-14",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 44.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 990.0
+  },
+  {
+   "id": "pnw_2012-10-07",
+   "region": "pnw",
+   "start": "2012-10-07",
+   "era5_peak_hour": 216.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 988.5
+  },
+  {
+   "id": "pnw_2014-03-01",
+   "region": "pnw",
+   "start": "2014-03-01",
+   "era5_peak_hour": 192.0,
+   "era5_peak_lat": 45.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 982.8
+  },
+  {
+   "id": "pnw_2022-10-27",
+   "region": "pnw",
+   "start": "2022-10-27",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 43.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 970.7
+  },
+  {
+   "id": "norcal_2012-10-22",
+   "region": "norcal",
+   "start": "2012-10-22",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 42.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 915.0
+  },
+  {
+   "id": "norcal_2010-12-21",
+   "region": "norcal",
+   "start": "2010-12-21",
+   "era5_peak_hour": 192.0,
+   "era5_peak_lat": 40.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 897.4
+  },
+  {
+   "id": "pnw_2015-12-13",
+   "region": "norcal",
+   "start": "2015-12-13",
+   "era5_peak_hour": 228.0,
+   "era5_peak_lat": 37.0,
+   "era5_peak_lon": 237.0,
+   "era5_peak_ivt": 890.7,
+   "era5_id": "norcal_2015-12-13"
+  },
+  {
+   "id": "norcal_2016-12-06",
+   "region": "norcal",
+   "start": "2016-12-06",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 41.0,
+   "era5_peak_lon": 235.0,
+   "era5_peak_ivt": 849.1
+  },
+  {
+   "id": "socal_2017-12-31",
+   "region": "socal",
+   "start": "2017-12-31",
+   "era5_peak_hour": 222.0,
+   "era5_peak_lat": 35.0,
+   "era5_peak_lon": 239.0,
+   "era5_peak_ivt": 704.8
+  },
+  {
+   "id": "socal_2018-03-14",
+   "region": "socal",
+   "start": "2018-03-14",
+   "era5_peak_hour": 210.0,
+   "era5_peak_lat": 33.0,
+   "era5_peak_lon": 242.0,
+   "era5_peak_ivt": 666.6
+  }
+ ]
+}

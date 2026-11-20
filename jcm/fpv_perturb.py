@@ -1,0 +1,178 @@
+#!/usr/bin/env python
+"""FPV stage B (plan of 2026-11-02, FORWARD_VALIDATION.md): the nonlinear response to one (case, lead, slab) pattern.
+
+From the state stage A saved at lead L before the peak (STATE_ROOT/<case>/carry_<k_p>.npz), in one process (runs
+repeat bit for bit only within a process; FORWARD_VALIDATION.md hardware table):
+1. base: the unperturbed run from k_p to peak + 12 h, J = sum of ivt_peak's weights x hourly integrand (the suite's
+   fixed mask and window, as fpv_gradient);
+2. zero: the same with a zero perturbation through T255Model.perturbed; J and every hourly value must equal the
+   base's bit for bit, or the task stops (the perturbation path itself changes nothing). The base J is also
+   recorded against stage A's forecast J (J0_stage_A): equal where this GPU type reproduces stage A's trajectory
+   (LESSONS_LEARNED.md 2026-11-03), otherwise the gradient belongs to a neighbouring trajectory;
+3. +/- a for a in AMPLITUDES_K: delta T = +/- a g_hat (stage A's unit pattern, fpv_common.pattern), with
+   dJ_pred = a <g, g_hat> and fpv_common.ladder_metrics / scaling_slope;
+4. fields of the base and the +/- FIELD_AMPLITUDE_K runs every FIELD_INTERVAL_H over NORTH_PACIFIC_EXTENT:
+   Z, T, u, v, q at PRESSURE_LEVELS_HPA (fpv_common.interp_log_p from the sigma levels), p_s, TCWV, IVT, P, latent
+   and sensible heat flux, evaporation; SST and T over 0-200 m on the ocean grid. The base is saved as is, the
+   perturbed runs as differences from it (perturbed - base, float32).
+Results: output/fpv/<case>/B_L<h>_<slab>.npz and .json.
+
+    T255_AR_SUITE=output/ar_cases_peak python fpv_perturb.py --task i      # fpv_perturb.sbatch, i: fpv_common.task
+"""
+
+import os
+
+# As run_ar_peak (its comment): deterministic scatter-add.
+os.environ["XLA_FLAGS"] = (os.environ.get("XLA_FLAGS", "") + " --xla_gpu_deterministic_ops=true").strip()
+
+import argparse  # noqa: E402
+import json  # noqa: E402
+import pathlib  # noqa: E402
+import shutil  # noqa: E402
+import time  # noqa: E402
+
+import fpv_common as f  # noqa: E402
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--task", type=int, default=int(os.environ.get("SLURM_ARRAY_TASK_ID", -1)),
+                   help="fpv_common.task index (default: SLURM_ARRAY_TASK_ID)")
+    args = p.parse_args()
+    case, lead, slab_name = f.task(args.task)
+    if os.environ.get("T255_CASE") != case:   # t255_common reads it at import (start date, data files): set it first
+        raise SystemExit(f"task {args.task} is case {case}; set T255_CASE={case} (fpv_perturb.sbatch does)")
+
+    from t255_model import INTERIOR, build_model  # noqa: E402  first: Veros on JAX, x64 on
+
+    import jax
+    import jax.numpy as jnp
+    import jcm.constants as c
+    import numpy as np
+
+    from t255_common import AR_SUITE, COUPLING_HOURS, NORTH_PACIFIC_EXTENT
+
+    if not pathlib.Path(AR_SUITE).name.startswith("ar_cases_peak"):
+        raise SystemExit("set T255_AR_SUITE to a peak suite (output/ar_cases_peak[_lead144])")
+    z = np.load(pathlib.Path(AR_SUITE) / case / "results.npz")
+    a_file = np.load(f.OUTPUT / case / "A_gradient.npz")
+    summary_a = json.loads(str(a_file["summary"]))
+    info = summary_a["leads"][str(lead)]
+    k_p = int(info["step"])
+    unit = np.asarray(a_file[f"pattern_{lead}_{slab_name}"], float)            # (lon, lat, upper layers), max 1 K
+    dJ_per_K = float(info[f"dJ_pred_per_K_{slab_name}"])
+    weights = np.asarray(a_file["weights"], float)
+    last = weights.size - 1                                                      # peak + 12 h (stage A)
+    print(f"task {args.task}: {case}, lead {lead} h (step {k_p}, {info['lead_h']:.0f} h), slab {slab_name}; "
+          f"steps {k_p}-{last}; dJ_pred per K {dJ_per_K:.4g}", flush=True)
+
+    weights_dir = f.STATE_ROOT / case / f"weights_{os.environ.get('SLURM_JOB_ID', 'local')}_{args.task}"
+    weights_dir.mkdir(parents=True, exist_ok=True)
+    model = build_model(str(weights_dir))
+    start_carry = f.load_carry(f.STATE_ROOT / case / f"carry_{k_p}.npz", model.initial)
+    n_layers = model.layer_depth.size
+    n_upper = unit.shape[-1]
+    full = lambda d: np.concatenate([d, np.zeros(d.shape[:-1] + (n_layers - n_upper,))], -1)  # noqa: E731
+
+    # North Pacific windows (contiguous index ranges) on the atmosphere and ocean grids
+    def window(lon, lat):
+        lon = np.asarray(lon) % 360.0
+        west, east, south, north = NORTH_PACIFIC_EXTENT
+        i, j = np.flatnonzero((lon >= west) & (lon <= east)), np.flatnonzero((lat >= south) & (lat <= north))
+        return slice(i[0], i[-1] + 1), slice(j[0], j[-1] + 1)
+
+    ai, aj = window(model.alon, model.alat)
+    oi, oj = window(model.olon, model.olat)
+    sigma = np.asarray(model.atm_model.coords.vertical.centers)
+    w = z["peak_mask"] * np.polynomial.legendre.leggauss(z["lat_atm"].size)[1][None, :]   # run_ar_peak, step 3
+    w_j = jnp.asarray(w / w.sum())
+
+    @jax.jit
+    def step(carry):
+        new, diagnostics = model.step(carry)
+        m = model.column_moisture(diagnostics)
+        value = jnp.sum(w_j * model.magnitude(m["ivt_u"], m["ivt_v"]))
+        dyn = diagnostics["atm"].dynamics
+        flux = diagnostics["atm"].physics["surface_exchange"]
+        ocean = diagnostics["ocn"]
+        atm3 = lambda x: x[0][:, ai, aj]      # noqa: E731  (1, lev, lon, lat) diagnostics (FPV benchmark json)
+        atm2 = lambda x: x[0][ai, aj]         # noqa: E731  (1, lon, lat)
+        fields = dict(
+            geopotential_height=atm3(dyn.geopotential) / c.grav, temperature=atm3(dyn.temperature),
+            u=atm3(dyn.u_wind), v=atm3(dyn.v_wind), q=atm3(dyn.specific_humidity),
+            surface_pressure=m["surface_pressure"][ai, aj], tcwv=m["tcwv"][ai, aj],
+            ivt_u=m["ivt_u"][ai, aj], ivt_v=m["ivt_v"][ai, aj], precipitation=model.precipitation(new)[ai, aj],
+            latent_heat_flux=atm2(flux.latent_heat_flux), sensible_heat_flux=atm2(flux.sensible_heat_flux),
+            evaporation=atm2(flux.evaporation),
+            sst=ocean["sea_surface_temperature"][oi, oj],
+            ocean_temperature=ocean["temp"][oi, oj, ::-1][..., :n_upper])              # Veros: bottom first
+        return new, value, fields
+
+    def to_pressure(fields):
+        """Sigma-level fields -> PRESSURE_LEVELS_HPA (lev first); 2-D fields unchanged."""
+        out = {}
+        for name, x in fields.items():
+            x = np.asarray(x, float)
+            if x.ndim == 3 and x.shape[0] == sigma.size:
+                for hpa in f.PRESSURE_LEVELS_HPA:
+                    out[f"{name}_{hpa:.0f}"] = f.interp_log_p(x, sigma, np.asarray(fields["surface_pressure"], float),
+                                                              100.0 * hpa)
+            else:
+                out[name] = x
+        return out
+
+    keep = f.field_steps(k_p, last, COUPLING_HOURS)
+
+    def run(carry, save_fields: bool):
+        hourly, saved = np.zeros(last + 1 - k_p), []
+        for k in range(k_p, last + 1):
+            carry, value, fields = step(carry)
+            hourly[k - k_p] = float(value)
+            if save_fields and k in keep:
+                saved.append(to_pressure(jax.device_get(fields)))
+        J = float(np.dot(weights[k_p:], hourly))
+        stacked = {n: np.stack([s[n] for s in saved]) for n in saved[0]} if saved else {}
+        return J, hourly, stacked
+
+    t0 = time.time()
+    J0, hourly0, fields0 = run(start_carry, True)
+    J0_stage_A = float(np.dot(weights[k_p:], np.asarray(a_file["hourly_J"], float)[k_p:]))
+    print(f"base J = {J0:.6f} ({time.time() - t0:.0f} s); stage A {J0_stage_A:.6f}", flush=True)
+    J_zero, hourly_zero, _ = run(model.perturbed(start_carry, np.zeros(unit.shape[:-1] + (n_layers,))), False)
+    if hourly_zero.tobytes() != hourly0.tobytes():
+        raise RuntimeError(f"a zero perturbation changed J: {J_zero!r} vs {J0!r}; the comparison is invalid")
+    print("zero perturbation: J bit-identical to the base", flush=True)
+
+    runs, arrays = {}, {}
+    for a in f.AMPLITUDES_K:
+        for sign in (1, -1):
+            save = a == f.FIELD_AMPLITUDE_K
+            J, hourly, fields = run(model.perturbed(start_carry, full(sign * a * unit)), save)
+            runs[(a, sign)] = J
+            arrays[f"hourly_{'p' if sign > 0 else 'm'}{a:g}"] = hourly
+            for name, x in fields.items():
+                arrays[f"delta_{'p' if sign > 0 else 'm'}{a:g}__{name}"] = (x - fields0[name]).astype(np.float32)
+            print(f"a = {sign * a:+g} K: J = {J:.6f}, dJ = {J - J0:+.5g} (pred {sign * a * dJ_per_K:+.5g})", flush=True)
+
+    ladder = [dict(a=a, **f.ladder_metrics(J0, runs[(a, 1)], runs[(a, -1)], a * dJ_per_K)) for a in f.AMPLITUDES_K]
+    out = dict(case=case, lead=lead, lead_h=info["lead_h"], step=k_p, slab=slab_name, task=args.task,
+               job=os.environ.get("SLURM_JOB_ID"), device=jax.devices()[0].device_kind, J0=J0, J0_stage_A=J0_stage_A,
+               dJ_pred_per_K=dJ_per_K, ladder=ladder,
+               scaling_slope=f.scaling_slope(f.AMPLITUDES_K, [r["dJ_A"] for r in ladder]),
+               field_hours=[(k + 1) * COUPLING_HOURS for k in keep], wall_s=time.time() - t0)
+    for r in ladder:
+        print(f"a {r['a']:g} K: dJ_A {r['dJ_A']:+.5g}, pred {r['dJ_pred']:+.5g}, rho {r['rho']:.3f}, "
+              f"eta {r['eta']:.3f}", flush=True)
+    print(f"scaling slope {out['scaling_slope']:.3f}", flush=True)
+    path = f.OUTPUT / case / f"B_L{lead}_{slab_name}"
+    np.savez(path.with_suffix(".npz"), summary=np.array(json.dumps(out)), hourly_base=hourly0,
+             field_hours=np.array(out["field_hours"]), lon_atm=model.alon[ai], lat_atm=model.alat[aj],
+             lon_ocn=model.olon[oi], lat_ocn=model.olat[oj], pressure_hpa=np.array(f.PRESSURE_LEVELS_HPA),
+             **{f"base__{n}": x.astype(np.float32) for n, x in fields0.items()}, **arrays)
+    path.with_suffix(".json").write_text(json.dumps(out, indent=1))
+    print(f"wrote {path}.npz ({out['wall_s'] / 60:.0f} min)")
+    shutil.rmtree(weights_dir)
+
+
+if __name__ == "__main__":
+    main()
