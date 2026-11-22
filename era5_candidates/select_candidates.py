@@ -23,7 +23,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from ar_tools.detect import DETECT_PARAMS, MAX_HAUSDORFF_KM, THR_HALF_DAYS, link_distance
+from ar_tools.detect import DETECT_PARAMS, MAX_HAUSDORFF_KM, THR_HALF_DAYS, link_distance, track_coherence
 from ar_tools.straighten import EARTH_RADIUS_KM
 from common import (COLD_MONTHS, FIRST_PEAK, LAST_PEAK, LEAD_H, N_CANDIDATES, NORTH_PACIFIC_EXTENT, OUTPUT,
                     SCREEN_H)
@@ -70,18 +70,15 @@ def pool(rec: pd.DataFrame) -> pd.DataFrame:
     peaks["genesis_time"] = g.time.min()
     peaks["hours_since_genesis"] = (peaks.time - peaks.genesis_time).dt.total_seconds() / 3600
     peaks["duration_h"] = (g.time.max() - g.time.min()).dt.total_seconds() / 3600
-    # unwrapped across 0/360: tracks can run on past 360 E into the Atlantic
     lat0, lon0 = np.deg2rad(tr.centroid_y.to_numpy()), np.deg2rad(tr.centroid_x.to_numpy())
     same = tr.track.to_numpy()[1:] == tr.track.to_numpy()[:-1]
     step = EARTH_RADIUS_KM * np.arccos(np.clip(np.sin(lat0[1:]) * np.sin(lat0[:-1]) + np.cos(lat0[1:]) * np.cos(lat0[:-1])
                                                * np.cos(lon0[1:] - lon0[:-1]), -1.0, 1.0))
-    dlen = np.abs(np.diff(tr.length.to_numpy(float)))
-    idx = tr.track.to_numpy()[1:]
-    peaks["max_step_km"] = pd.Series(np.where(same, step, 0.0), index=idx).groupby(level=0).max().reindex(
-        peaks.index, fill_value=0.0)
-    excess = pd.Series(np.where(same, step - dlen / 2, -np.inf), index=idx).groupby(level=0).max()
-    peaks["max_excess_km"] = excess.reindex(peaks.index, fill_value=-np.inf)   # step - |dL|/2, worst along the track
+    peaks["max_step_km"] = pd.Series(np.where(same, step, 0.0), index=tr.track.to_numpy()[1:]).groupby(level=0).max(
+        ).reindex(peaks.index, fill_value=0.0)
+    peaks["max_excess_km"] = track_coherence(tr, EARTH_RADIUS_KM).reindex(peaks.index)   # rule A
     peaks["coherent"] = peaks.max_excess_km <= MAX_HAUSDORFF_KM
+    # unwrapped across 0/360: tracks can run on past 360 E into the Atlantic
     peaks["life_shift_lon"] = g.centroid_x.apply(lambda x: float(np.rad2deg(np.unwrap(np.deg2rad(x.to_numpy())))[-1]
                                                                   - x.iloc[0]))
     bounds = peaks.mid_lon_window[peaks.coherent].quantile(np.arange(1, N_REGIONS) / N_REGIONS).to_numpy()

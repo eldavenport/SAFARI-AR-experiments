@@ -66,3 +66,15 @@
   results are old-stack results.
 - Stage 2 closed on the static diff (one Python path line) plus the clean run 36049141, kept as the current-stack
   reference; no repeat run (user 2026-11-20).
+
+## Stage 3: JCM screen (2026-11-20/21)
+- Yield: 54 of 93 screened ERA5 candidates give a valid JCM target (58 %; 13/23-24 per region for the first 70, 2/7
+  for the 7 added east cases), so ~1.8 screens per valid case. Only 31 of the 54 targets are the ERA5 AR itself.
+- Extending `N_CANDIDATES` (70 -> 90 -> 99) kept every earlier case (greedy strongest-first with per-region quotas;
+  verified, no same-AR skips), so earlier screens stay valid; the task indices shift (ar_cases.json is ordered by
+  region), so submit arrays with the indices of the new cases only.
+- The RTX screens run ~1-2 at a time under the group `QOSGrpGRES` limit (~9 min each), not the %4 requested.
+- `acompile` was fully drained ("Kill task failed") on 2026-11-21; the acompile jobs ran on `acpu` with
+  `-p acpu --qos=cpu-normal` and the same resources.
+- `select_screen.py`'s `screen.json` gives one reason for all invalid cases; which criterion (extent, relaxed,
+  coherence, peak hour) failed is only in `records.pkl`.

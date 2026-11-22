@@ -1,0 +1,45 @@
+{
+ "case": "npac_2013-01-13_18",
+ "era5_region": "east",
+ "era5_peak_ivt": 768.6951041184676,
+ "n_nh_tracks": 19,
+ "valid": true,
+ "n_eligible": 1,
+ "matched_track": 23,
+ "match_distance_km": 332.8915475126912,
+ "matched_track_eligible": true,
+ "matched_era5": true,
+ "target_track": 23,
+ "peak_hour": 150.0,
+ "peak_time": "2013-01-14 00:00:00",
+ "peak_lat": 42.36666582951147,
+ "peak_lon": 206.71874999999997,
+ "peak_j_core": 825.0442761457272,
+ "window_j_core": [
+  661.8956841250731,
+  691.4856464874983,
+  825.0442761457272,
+  777.6503846355478,
+  757.0067546172806
+ ],
+ "window_j_whole": [
+  646.7146598440193,
+  664.5876960600817,
+  756.7010908223477,
+  729.2704227763223,
+  719.7534592769058
+ ],
+ "window_hours": [
+  138.0,
+  144.0,
+  150.0,
+  156.0,
+  162.0
+ ],
+ "mid_lon_window": 202.46783029655262,
+ "mid_lat_window": 40.654272696052914,
+ "jcm_region": "east",
+ "hours_since_genesis": 12.0,
+ "length_km": 6925.679860406814,
+ "max_excess_km": 318.25770157717267
+}

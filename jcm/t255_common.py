@@ -103,8 +103,12 @@ if CASE:
         raise ValueError(f"T255_CASE={CASE!r} is not in {_suite / 'ar_cases.json'}")
     REGION = _case["region"]
     START, DAYS, WINDOW, SINGLE_DAYS = _case["start"], AR_DAYS, AR_WINDOW, AR_SINGLE_DAYS
-    BOX, LAND_BOX = AR_REGIONS[REGION]["ocean"], AR_REGIONS[REGION]["land"]
-    UPPER_OCEAN_BOXES = {**UPPER_OCEAN_BOXES, COAST_BOX_LABEL: BOX}
+    # SAFARI-AR suites (region "npac", era5_candidates/select_candidates.py) have no coastal boxes: keep the defaults,
+    # which only the SAFARI-DA box costs use. Their start is already 144 h before the ERA5 peak, and AR_DAYS = 10 is
+    # the screen length (era5_candidates/common.py: SCREEN_H).
+    if REGION in AR_REGIONS:
+        BOX, LAND_BOX = AR_REGIONS[REGION]["ocean"], AR_REGIONS[REGION]["land"]
+        UPPER_OCEAN_BOXES = {**UPPER_OCEAN_BOXES, COAST_BOX_LABEL: BOX}
     # Every suite cost: 1, 2, 3, 5 and 10 days before the end of its LAST day, as the SamudrACE 20-day variant, so
     # the two line up column by column (user, 2026-10-27); the 10-day lead is the initial state, and for day-8 costs
     # the initial state (8 days) replaces it. MAP_LEAD_FROM_LAST_DAY is set below.

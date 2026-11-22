@@ -18,7 +18,11 @@ FIRST_PEAK = FIRST_START + np.timedelta64(LEAD_H, "h")
 LAST_PEAK = WB2_END - np.timedelta64(SCREEN_H - LEAD_H, "h")
 PAD = np.timedelta64(int(THR_HALF_DAYS * 24), "h")   # load THR's half-length beyond each season's peak window
 NORTH_PACIFIC_EXTENT = (140.0, 250.0, 10.0, 65.0)    # lon/lat, SAFARI-DA t255_common.py:160 (plan, 2026-11-20)
-N_CANDIDATES = 70                    # ~70 screened for 50 valid JCM cases (approved plan, 2026-11-20)
+# ~70 screened for 50 valid JCM cases (approved plan, 2026-11-20); 70 gave 39 valid (13 per region), so 20 more
+# (user, 2026-11-21: "screen ~20 more candidates until we have 50"). The first 70 are ar_cases_n70.json. 90 gave
+# 19 / 19 / 15 valid (west / central / east), east one short of its 16, so 99: only the 3 new east cases are screened
+# (west and central already exceed their quotas; their 6 new cases stay unscreened).
+N_CANDIDATES = 99
 OUTPUT = pathlib.Path(__file__).resolve().parents[1] / "output" / "era5_candidates"
 
 

@@ -8,8 +8,10 @@ Each entry: the figure, the data it shows, the decision it supported, and the da
 Data: IPART on ERA5 (ARCO, 1 deg, 6-hourly) for 14 October-March seasons with peaks 2010-01-07 .. 2023-01-06T18
 (`era5_candidates/sweep_season.py`, jobs 36045760 and 36046022). A track's peak is its record with the largest
 half-max core-mean |IVT|. "Eligible" = the 1033 Northern Hemisphere tracks whose peak lies in 140-250E, 10-65N, in
-October-March, non-relaxed (IPART length >= 2000 km); "pool" = the 922 of them that are coherent (S6). Final
-selection: job 36048534 (`era5_candidates/select_candidates.py`); figures job 36048535.
+October-March, non-relaxed (IPART length >= 2000 km); "pool" = the 922 of them that are coherent (S6). Selection of
+70: job 36048534 (`era5_candidates/select_candidates.py`; kept as `output/era5_candidates/ar_cases_n70.json`); the
+70 gave 39 valid JCM screens, so the list was extended to 90 (user 2026-11-21; job 36103971, the first 70 unchanged).
+Figures for the 90: job 36104656.
 
 ### S1 `S1_intensity_by_longitude` (fig_era5_sampling.py) - intensity and season across the basin
 (a) Peak core-mean |IVT| of the pool by 20-deg band of peak-centroid longitude (box 25-75 %, whiskers 10-90 %).
@@ -41,12 +43,12 @@ than clean classes; later analyses should use continuous longitude and life-cycl
 in `ar_cases.json`). (Before the coherence filter of S6, 80 tracks showed spurious westward lifetime shifts below
 -50 deg; 2 remain.)
 
-### S4 `S4_candidates` (fig_era5_sampling.py) - the chosen 70
+### S4 `S4_candidates` (fig_era5_sampling.py) - the chosen 90
 (a) Peak-time IPART axes (lines) and window-mean axis midpoints (markers) by region. (b) Peak month by region.
 
-Outcome: 24 / 23 / 23 candidates (west / central / east), peak core-mean |IVT| 795-1296 kg m-1 s-1 (region medians
-1011 / 913 / 824). October still holds 30 of 70 peaks (Nov 16, Dec 10, Jan 11, Feb 3, Mar 0): within each region the
-strongest ARs are early-season ones. Accepted without season strata (user 2026-11-20); months recorded per case.
+Outcome: 30 / 30 / 30 candidates (west / central / east), peak core-mean |IVT| 774-1296 kg m-1 s-1 (region medians
+980 / 898 / 820). October still holds 38 of 90 peaks (Nov 20, Dec 15, Jan 14, Feb 3, Mar 0): within each region the
+strongest ARs are early-season ones. (The first 70: 24 / 23 / 23, 795-1296, medians 1011 / 913 / 824, 30 in October.) Accepted without season strata (user 2026-11-20); months recorded per case.
 Note that (a) shows axes only at the peak: most candidates reach land later (S5).
 
 ### S5 `S5_landfall` (fig_landfall_and_jumps.py) - landfall, and where the earlier SAFARI-DA cases went
@@ -57,8 +59,8 @@ window-mean axis midpoint of the IPART track whose contour contains that point a
 
 Used for: answering whether the candidates make landfall and why few earlier cases were chosen (user question,
 2026-11-20); no selection rule was changed. Findings:
-- 47 of the 70 candidates reach North American land during their track (west 11/24, central 15/23, east 21/23), but
-  only 5 at their peak. First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
+- 57 of the 90 candidates reach North American land during their track (west 13/30, central 16/30, east 28/30), but
+  only 7 at their peak (of the first 70: 47, and 5 at the peak). First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
   (IQR 42 to 88 h; contact after the peak in 97 %), central +24 h (6 to 48 h; 76 % after), east 0 h (-18 to 14 h;
   48 % before, 9 % same step, 42 % after). Western and central ARs peak well offshore; for eastern ARs contact and
   peak coincide within a day, in either order. "Contact" is lenient (any axis or contour point on land), so an AR's
@@ -68,7 +70,8 @@ Used for: answering whether the candidates make landfall and why few earlier cas
 - 31 of the 40 SAFARI-DA cases fall inside a tracked IPART AR at their coastal peak; 28 of those tracks are eligible,
   mostly east-region tracks whose core-IVT peak is 0-24 h before the coastal peak. Only 3 are chosen
   (pnw_2022-12-18, pnw_2016-10-05, pnw_2012-10-07): the others' peak core-mean IVT (450-899) is below their region's
-  cut-off (east 795, central 853, west 949). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
+  cut-off (with 90 candidates: east 774, central 837, west 918; with 70: 795, 853, 949). Extending to 90 adds none:
+  the nearest misses are pnw_2017-11-13 (770, east), pnw_2015-12-13 (767, east) and pnw_2011-11-14 (876, west). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
   which favours moderate ARs that hit a given coast; the new ranking is by AR-core intensity over the whole basin.
 - 9 SAFARI-DA coastal peaks lie in no tracked IPART AR at that time (the IPART mask does not cover the coastal point,
   or the record was not tracked); not investigated.
@@ -85,3 +88,26 @@ the reference AR of pnw_2022-12-18 (1301 km step while lengthening from 6649 to 
 13 other SAFARI-DA cases' tracks. Rule A excludes 111 tracks; (b) separates them cleanly (a main mode below ~1300 km, then a
 gap, then jumps of 2500 to > 10000 km in 6 h, e.g. track 2010-10-01_461: 224E -> 16E at core IVT ~250). None of the
 SAFARI-DA cases' tracks is excluded by rule A.
+
+## Stage 3: JCM screen and case choice (2026-11-21)
+
+Data: 10-day JCM-JEM-Veros T255 forecasts from 144 h before each ERA5 peak (`jcm/screen_forecast.py`), IPART on JCM's
+6-hourly IVT and target selection (`screen/select_screen.py`): jobs 36059548-50 (candidates 0-69), 36104075-77 (the
+20 added at 90), 36109044-46 (the 3 east cases added at 99); collection job 36114998 (`screen/collect_screen.py`).
+
+### S7 `S7_jcm_screen` (fig_jcm_screen.py) - which candidates give a usable JCM AR
+(a) Per ERA5 region: candidates screened, valid (an eligible JCM target AR peaking at 123-168 h), valid with the target
+matched to the ERA5 AR, and chosen. (b) JCM target peak minus ERA5 peak (144 h), matched and unmatched targets. (c)
+Window-mean axis midpoint of the ERA5 AR (line start) and of the JCM target (marker); x: screened, no valid target.
+
+Used for: **choosing the 50 cases and extending the candidate list** (user 2026-11-21: "screen ~20 more candidates until
+we have 50"). The first 70 gave 39 valid (13 per region); 90 gave 19 / 19 / 15; one east short of the 17 / 17 / 16
+quota (no region fills another's), so the list went to 99 and only its 3 new east cases were screened (1 valid). 54 of
+93 screened are valid; the first valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 30 of
+them matched to ERA5. Findings:
+- Matched targets peak within about +/- 12 h of the ERA5 peak; unmatched targets (another JCM AR, chosen as the
+  strongest eligible one) peak later, many 6-24 h after (b), and often far from the ERA5 AR (long lines in c). For
+  analyses that compare with the observed AR, use `jcm_matched_era5` in `output/jcm_screen/cases.json`.
+- Matching is least frequent in the central region (8 of 19 valid). Invalid screens are those whose JCM forecast has
+  no coherent, non-relaxed North Pacific AR peaking in the accepted hours; which criterion failed is not recorded in
+  `screen.json` (it can be recovered from `records.pkl`). The stage-0 reference AR npac_2022-12-27_00 is among them.
