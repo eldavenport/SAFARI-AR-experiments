@@ -41,8 +41,13 @@ COST = "ivt_peak"                 # cost validated (user, 2026-11-02)
 LEADS_H = tuple(h for h in PEAK_MAP_LEADS_H if h <= 168)
 # The "lead144" suite (t255_common; user, 2026-11-16): runs started 6 days before the ERA5 peak, perturbed 1, 3 and
 # 5 days before JCM's peak ("lead time 1,3,5 days"; the 7-day adjoint is not used).
-if EXPERIMENT == "lead144":
+if EXPERIMENT in ("lead144", "ar_core"):
     LEADS_H = (24, 72, 120)
+if EXPERIMENT == "ar_core":       # AR-centric suite: the AR-core cost (ar_core_cost.py; user decision 2026-11-20)
+    from ar_core_cost import COST, screen_ids
+    # its 50 cases in the screen's order (stage-A array index = position); every one has the 1, 3 and 5-day mapped
+    # states (screen peaks 123-168 h)
+    CASES = screen_ids()
 
 
 def case_leads(case: str) -> tuple[int, ...]:
@@ -62,7 +67,7 @@ AMPLITUDES_K = (0.05, 0.15, 0.5, 1.5)
 FIELD_AMPLITUDE_K = 0.5           # the ladder member whose fields are saved (the earlier test's amplitude)
 FIELD_INTERVAL_H = 6                # hours between saved perturbation fields (user, 2026-11-02)
 PRESSURE_LEVELS_HPA = (850.0, 500.0, 300.0)   # maps of Z, T, u, v, q (user, 2026-11-02: start simple)
-_SUITE = "_lead144" if EXPERIMENT == "lead144" else ""            # the lead144 suite keeps its own results and states
+_SUITE = f"_{EXPERIMENT}" if EXPERIMENT in ("lead144", "ar_core") else ""   # these suites keep their own results and states
 OUTPUT = pathlib.Path(f"output/fpv{_SUITE}")
 # SAFARI-AR-experiments port: own scratch root, so these runs never overwrite SAFARI-DA's saved carries
 STATE_ROOT = pathlib.Path(f"/scratch/alpine/{os.environ['USER']}/safari_ar/fpv_states{_SUITE}")   # carries at the perturbation steps (large)

@@ -12,6 +12,9 @@
 # The lead144 suite (22 cases x leads 1, 3, 5 days x 2 slabs = 132 tasks; its stage A ran on the full RTX, whose
 # trajectory the H200 2g slice repeats and the 3g slice does not beyond 1 day, COMPUTE_REFERENCE.md section 2):
 #   sbatch --export=NONE --array=0-131 --gres=gpu:h200_2g.35gb:1 fpv_perturb.sbatch lead144
+# The AR-core suite (50 cases x leads 1, 3, 5 days x 2 slabs = 300 tasks; stage A by run_ar_peak.sbatch ar_core, on
+# the full RTX, so the same H200 2g slice); the longest task runs 10 x (5 days + 15 h) ~ 56 model days, ~23 min:
+#   sbatch --export=NONE --array=<tasks> --gres=gpu:h200_2g.35gb:1 fpv_perturb.sbatch ar_core
 #
 # Resources (output/fpv/benchmark, FORWARD_VALIDATION.md hardware table): forward-only, 14.8 GiB GPU and ~23 GiB host
 # on every type, so 64G (6 CPUs at MaxMemPerCPU=11500; 17 at 3840 on aa100). Time: the longest task (7-day lead)
@@ -47,6 +50,8 @@ export T255_AR_SUITE=output/ar_cases_peak
 # First argument lead144: the suite started 6 days before each ERA5 peak (t255_common "lead144"; user, 2026-11-16).
 # Exported before the case lookup: fpv_common's leads, tasks and output directories follow the experiment.
 if [[ "${1:-}" == lead144 ]]; then export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144; fi
+# ar_core: the AR-centric suite (plan 2026-11-20, stage 4), cases = output/jcm_screen/cases.json (fpv_common.CASES)
+if [[ "${1:-}" == ar_core ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates; fi
 T255_CASE=$(python -c "import sys, fpv_common; print(fpv_common.task(int(sys.argv[1]))[0])" "${SLURM_ARRAY_TASK_ID}")
 export T255_CASE
 source ./data_paths.sh

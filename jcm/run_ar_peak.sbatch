@@ -17,6 +17,12 @@
 # of <= 180 steps at 8.3 s (COMPUTE_REFERENCE.md section 0) ~ 25 min and the forecast again to peak + 12 h with
 # three 2.33 GiB carry saves (~6 min): 1 h 15 min.
 #
+# The AR-core suite (plan 2026-11-20, stage 4; t255_common "ar_core"), on the screen's GPU type (full RTX PRO 6000):
+#   sbatch --export=NONE --time=01:15:00 --array=<0-49>%4 run_ar_peak.sbatch ar_core
+# into ../output/ar_core/<case id>, stage A into output/fpv_ar_core/<case id>; its inputs are prefetch_screen.sbatch's.
+# A 10-day forecast (the screen's: ~6 min), one sweep to the cost's last step, peak + 15 h <= 183 steps (peaks <= 168 h,
+# screen; ~26 min) and stage A (~6 min), as lead144: 1 h 15 min.
+#
 # Requires prefetch_02_t255.sbatch for this suite: sbatch --array=0-14%4 prefetch_02_t255.sbatch output/ar_cases_peak
 #
 # Resource choices (as the removed fixed-box run_ar_cases.sbatch unless stated):
@@ -47,13 +53,18 @@ conda activate jcm-jem-veros
 unset LD_LIBRARY_PATH   # CUDA/cuDNN come from the jax[cuda12] wheels (run_02_t255.sbatch)
 
 test -n "${SLURM_ARRAY_TASK_ID}" || { echo "submit as an array job: sbatch --export=NONE --array=<cases>%4 $0"; exit 1; }
-export T255_AR_SUITE=output/ar_cases_peak
-T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}" "$T255_AR_SUITE")
-export T255_CASE
-export T255_OUTPUT=output/ar_cases_peak_surface/${T255_CASE}
-if [[ "${1:-}" == lead144 ]]; then   # its own suite directory (a copy of ar_cases.json), no redirect
-    unset T255_OUTPUT
-    export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144
+if [[ "${1:-}" == ar_core ]]; then   # AR-centric suite: task i = case i of ../output/jcm_screen/cases.json (50)
+    T255_CASE=$(python -c "import json, sys; print(json.load(open('../output/jcm_screen/cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}")
+    export T255_CASE T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates T255_OUTPUT=../output/ar_core/${T255_CASE}
+else
+    export T255_AR_SUITE=output/ar_cases_peak
+    T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}" "$T255_AR_SUITE")
+    export T255_CASE
+    export T255_OUTPUT=output/ar_cases_peak_surface/${T255_CASE}
+    if [[ "${1:-}" == lead144 ]]; then   # its own suite directory (a copy of ar_cases.json), no redirect
+        unset T255_OUTPUT
+        export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144
+    fi
 fi
 echo "peak suite case ${SLURM_ARRAY_TASK_ID}: ${T255_CASE}"
 source ./data_paths.sh
@@ -63,7 +74,7 @@ export PYTHONUNBUFFERED=1
 echo "host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 bash ./check_upstream.sh   # SAFARI-AR-experiments port: the env's editable upstream checkouts must be at the pins
-python -m pytest -q test_rank_ar_peaks_era5.py test_ar_landfall.py test_surface_flux_factors.py
+python -m pytest -q test_rank_ar_peaks_era5.py test_ar_landfall.py test_surface_flux_factors.py test_ar_core_cost.py
 if [[ "${1:-}" == lead144 ]]; then   # test_fpv.py checks the default suite's tables: run it without the experiment
     T255_EXPERIMENT= T255_AR_SUITE=output/ar_cases_peak python -m pytest -q test_fpv.py
 fi

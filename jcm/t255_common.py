@@ -87,7 +87,10 @@ MAP_LEAD_HOURS = {12: (12, 24, 96, 192, 288), 6: (12, 24, 48, 96, 144)}
 
 # Experiment variants for one model (T255_EXPERIMENT; unset: the shared experiment). Their settings follow the case.
 EXPERIMENT = os.environ.get("T255_EXPERIMENT") or None
-EXPERIMENT_CHOICES = ("samudrace_20day", "lead120", "lead144")
+# "ar_core" (AR-centric suite, plan 2026-11-20, stage 4): the ERA5 candidates of ../output/era5_candidates, whose start
+# is already 144 h before the ERA5 peak, run for AR_DAYS as the stage-3 screen (screen_forecast.py) did, with the cost
+# ivt_ar_core (ar_core_cost.py); no START/DAYS override, so the forecast is the screen's trajectory.
+EXPERIMENT_CHOICES = ("samudrace_20day", "lead120", "lead144", "ar_core")
 if EXPERIMENT and EXPERIMENT not in EXPERIMENT_CHOICES:
     raise ValueError(f"T255_EXPERIMENT={EXPERIMENT!r}; choose from {EXPERIMENT_CHOICES}")
 # Multi-case AR suite: T255_CASE=<id> from AR_SUITE/ar_cases.json switches the start, days, costs and region boxes to

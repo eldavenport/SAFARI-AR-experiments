@@ -3,8 +3,9 @@
 
 From the state stage A saved at lead L before the peak (STATE_ROOT/<case>/carry_<k_p>.npz), in one process (runs
 repeat bit for bit only within a process; FORWARD_VALIDATION.md hardware table):
-1. base: the unperturbed run from k_p to peak + 12 h, J = sum of ivt_peak's weights x hourly integrand (the suite's
-   fixed mask and window, as fpv_gradient);
+1. base: the unperturbed run from k_p to the cost window's last step, J = sum of stage A's time weights x hourly
+   integrand: ivt_peak's fixed mask (as fpv_gradient), or with T255_EXPERIMENT=ar_core ivt_ar_core's frozen core
+   weights from run_ar_peak's results.npz (ar_core_cost.py), row ar_core_step_index[k] at step k;
 2. zero: the same with a zero perturbation through T255Model.perturbed; J and every hourly value must equal the
    base's bit for bit, or the task stops (the perturbation path itself changes nothing). The base J is also
    recorded against stage A's forecast J (J0_stage_A): equal where this GPU type reproduces stage A's trajectory
@@ -15,7 +16,7 @@ repeat bit for bit only within a process; FORWARD_VALIDATION.md hardware table):
    Z, T, u, v, q at PRESSURE_LEVELS_HPA (fpv_common.interp_log_p from the sigma levels), p_s, TCWV, IVT, P, latent
    and sensible heat flux, evaporation; SST and T over 0-200 m on the ocean grid. The base is saved as is, the
    perturbed runs as differences from it (perturbed - base, float32).
-Results: output/fpv/<case>/B_L<h>_<slab>.npz and .json.
+Results: output/fpv[_<experiment>]/<case>/B_L<h>_<slab>.npz and .json.
 
     T255_AR_SUITE=output/ar_cases_peak python fpv_perturb.py --task i      # fpv_perturb.sbatch, i: fpv_common.task
 """
@@ -50,11 +51,16 @@ def main() -> None:
     import jcm.constants as c
     import numpy as np
 
-    from t255_common import AR_SUITE, COUPLING_HOURS, NORTH_PACIFIC_EXTENT
+    from t255_common import AR_SUITE, COUPLING_HOURS, EXPERIMENT, NORTH_PACIFIC_EXTENT
 
-    if not pathlib.Path(AR_SUITE).name.startswith("ar_cases_peak"):
-        raise SystemExit("set T255_AR_SUITE to a peak suite (output/ar_cases_peak[_lead144])")
-    z = np.load(pathlib.Path(AR_SUITE) / case / "results.npz")
+    ar_core = EXPERIMENT == "ar_core"
+    if ar_core:   # the AR-centric suite: run_ar_peak.sbatch ar_core's results (ar_core_cost.RESULTS)
+        from ar_core_cost import RESULTS
+        z = np.load(RESULTS / case / "results.npz")
+    elif pathlib.Path(AR_SUITE).name.startswith("ar_cases_peak"):
+        z = np.load(pathlib.Path(AR_SUITE) / case / "results.npz")
+    else:
+        raise SystemExit("set T255_AR_SUITE to a peak suite (output/ar_cases_peak[_lead144]) or T255_EXPERIMENT=ar_core")
     a_file = np.load(f.OUTPUT / case / "A_gradient.npz")
     summary_a = json.loads(str(a_file["summary"]))
     info = summary_a["leads"][str(lead)]
@@ -62,7 +68,7 @@ def main() -> None:
     unit = np.asarray(a_file[f"pattern_{lead}_{slab_name}"], float)            # (lon, lat, upper layers), max 1 K
     dJ_per_K = float(info[f"dJ_pred_per_K_{slab_name}"])
     weights = np.asarray(a_file["weights"], float)
-    last = weights.size - 1                                                      # peak + 12 h (stage A)
+    last = weights.size - 1                                     # the window's last step (stage A: weights[:last + 1])
     print(f"task {args.task}: {case}, lead {lead} h (step {k_p}, {info['lead_h']:.0f} h), slab {slab_name}; "
           f"steps {k_p}-{last}; dJ_pred per K {dJ_per_K:.4g}", flush=True)
 
@@ -84,14 +90,21 @@ def main() -> None:
     ai, aj = window(model.alon, model.alat)
     oi, oj = window(model.olon, model.olat)
     sigma = np.asarray(model.atm_model.coords.vertical.centers)
-    w = z["peak_mask"] * np.polynomial.legendre.leggauss(z["lat_atm"].size)[1][None, :]   # run_ar_peak, step 3
-    w_j = jnp.asarray(w / w.sum())
+    if ar_core:
+        # ivt_ar_core as run_ar_peak's integrand: step k uses the frozen core weights W of row step_index[k]
+        core_w_j = jnp.asarray(z["ar_core_weights"])
+        core_index_j = jnp.asarray(z["ar_core_step_index"])
+        spatial = lambda k: core_w_j[core_index_j[k]]   # noqa: E731
+    else:
+        w = z["peak_mask"] * np.polynomial.legendre.leggauss(z["lat_atm"].size)[1][None, :]   # run_ar_peak, step 3
+        w_j = jnp.asarray(w / w.sum())
+        spatial = lambda k: w_j   # noqa: E731
 
     @jax.jit
-    def step(carry):
+    def step(carry, k):
         new, diagnostics = model.step(carry)
         m = model.column_moisture(diagnostics)
-        value = jnp.sum(w_j * model.magnitude(m["ivt_u"], m["ivt_v"]))
+        value = jnp.sum(spatial(k) * model.magnitude(m["ivt_u"], m["ivt_v"]))
         dyn = diagnostics["atm"].dynamics
         flux = diagnostics["atm"].physics["surface_exchange"]
         ocean = diagnostics["ocn"]
@@ -126,7 +139,7 @@ def main() -> None:
     def run(carry, save_fields: bool):
         hourly, saved = np.zeros(last + 1 - k_p), []
         for k in range(k_p, last + 1):
-            carry, value, fields = step(carry)
+            carry, value, fields = step(carry, jnp.int32(k))
             hourly[k - k_p] = float(value)
             if save_fields and k in keep:
                 saved.append(to_pressure(jax.device_get(fields)))
