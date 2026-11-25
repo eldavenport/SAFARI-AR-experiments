@@ -51,7 +51,8 @@ export T255_AR_SUITE=output/ar_cases_peak
 # Exported before the case lookup: fpv_common's leads, tasks and output directories follow the experiment.
 if [[ "${1:-}" == lead144 ]]; then export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144; fi
 # ar_core: the AR-centric suite (plan 2026-11-20, stage 4), cases = output/jcm_screen/cases.json (fpv_common.CASES)
-if [[ "${1:-}" == ar_core ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates; fi
+# (PYTHONPATH: ar_core_cost.py imports ar_tools.cost, numpy and scipy only)
+if [[ "${1:-}" == ar_core ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
 T255_CASE=$(python -c "import sys, fpv_common; print(fpv_common.task(int(sys.argv[1]))[0])" "${SLURM_ARRAY_TASK_ID}")
 export T255_CASE
 source ./data_paths.sh

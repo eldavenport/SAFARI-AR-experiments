@@ -39,11 +39,15 @@ dJ/dT, fpv_common.OUTPUT/<case>/A_gradient.npz (fpv_common.write_stage_a), which
 
 With T255_EXPERIMENT=ar_core (AR-centric suite, plan 2026-11-20, stage 4) and T255_AR_SUITE=../output/era5_candidates:
 one of the 50 cases of ../output/jcm_screen/cases.json, as lead144 but the peak, the target AR and the cost come from
-the stage-3 screen (screen/select_screen.py): the cost ``ivt_ar_core`` (ar_core_cost.py) over the screen's frozen
-half-max core weights, over the hours within 3 h of the target AR's records in the peak +/- 12 h (at most peak - 15 h
-to peak + 15 h; ar_core_cost.step_weights); the run stops (ValueError) unless its core means equal the screen's at the screen's 6-h times
-(SCREEN_RTOL), i.e. unless it repeats the screen's trajectory. results.npz holds the core weights instead of
-``peak_mask``; stage A goes to fpv_common's ``_ar_core`` directories.
+the stage-3 screen (screen/select_screen.py). The cost is ``ivt_ar_excess`` (ar_core_cost.py; user, 2026-11-24/25):
+the excess of |IVT| over half the target AR's peak-time maximum, integrated over the connected region above that
+threshold (the level-set core, found at each hourly step of the 6 h about the peak) per unit core area at the peak;
+its adjoint uses the base run's cores, which is the exact gradient of the cost re-evaluated on a perturbed run's own
+cores. The run stops (ValueError) unless its straightened-core means equal the screen's at the screen's 6-h times
+(SCREEN_RTOL), i.e. unless it repeats the screen's trajectory. results.npz holds the cores, threshold and base area
+(``ar_excess_*``) instead of ``peak_mask``, and 6-hourly global surface pressure and lowest-level temperature with the
+orography (``sixhourly_*``, ``orography``) for identifying cyclones afterwards; stage A goes to fpv_common's
+``_ar_core`` directories.
 
     T255_AR_SUITE=output/ar_cases_peak T255_CASE=<id> python run_ar_peak.py      # see run_ar_peak.sbatch
 """
@@ -70,7 +74,9 @@ from ar_landfall import (  # noqa: E402
     HALF_WINDOW_H, IVT_AR, MASK_RADIUS_KM, find_coast, flux_state_increment, peak_map_steps, peak_mask,
     peak_window_weights, region_of, window_peak,
 )
-from ar_core_cost import model_weights, screen_case, step_weights, window_step_weights  # noqa: E402
+from ar_core_cost import (  # noqa: E402
+    WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_case, window_steps,
+)
 from rank_ar_peaks_era5 import BANDS, PEAK_ACCEPT_H, PEAK_SEARCH_H  # noqa: E402
 from t255_common import (  # noqa: E402
     AR_SUITE, ANIMATION_HOURS, BLOCK_SIZE, CASE, COUPLING_HOURS, DAYS, DEPTH_MAX, EXPERIMENT, LEAD144_HOURS, N_STEPS,
@@ -78,9 +84,9 @@ from t255_common import (  # noqa: E402
 )
 
 COSTS = {"precip_peak": "mm/day", "ivt_peak": "kg m-1 s-1"}
-# Averaging-window test (user, 2026-11-24; run_ar_peak.sbatch ar_core_window): with T255_CORE_WINDOW_H the ar_core cost
-# keeps only its steps within that many hours about the peak (ar_core_cost.window_step_weights) and stage A is skipped.
-CORE_WINDOW_H = float(os.environ["T255_CORE_WINDOW_H"]) if os.environ.get("T255_CORE_WINDOW_H") else None
+# ar_core: global surface pressure and lowest-level temperature every PRESSURE_INTERVAL_H (the screens' and IPART's
+# 6 h), with the model orography, to identify cyclones on the target AR afterwards (user, 2026-11-25)
+PRESSURE_INTERVAL_H = 6
 if EXPERIMENT in ("lead144", "ar_core"):
     COSTS = {"ivt_peak": COSTS["ivt_peak"]}                      # user, 2026-11-16: "ivt peak only"
     if EXPERIMENT == "ar_core":                                  # the AR-core cost only (ar_core_cost.py)
@@ -122,14 +128,14 @@ def main() -> None:
     np_region = np.ix_(in_np_lon, in_np_lat)
     to_nodal = model.coords.horizontal.to_nodal
     if screen is not None:
-        # ar_core: the screen's frozen core weights W_t on the model grid, and the row of W each step uses
-        core_w, core_hours, core_j_screen = model_weights(
+        # ar_core: the screen's frozen straightened-core weights on the model grid (trajectory check; seed of the
+        # level-set core), the steps ending at the screen's times, and the cost's hourly steps about the peak with
+        # each step's row in the window (ar_core_cost.py)
+        screen_w, screen_hours, screen_j = model_weights(
             pathlib.Path(__file__).resolve().parents[1] / screen["weights"], np.asarray(alon), np.asarray(alat))
-        # the steps within 3 h of the target AR's records, each record's 6 h counting equally (ar_core_cost.py)
-        core_time_weights, core_index = step_weights(core_hours, N_STEPS, COUPLING_HOURS)
-        if CORE_WINDOW_H is not None:    # averaging-window test: only the cost steps this close to the peak
-            core_time_weights, core_index = window_step_weights(core_hours, float(screen["jcm_peak_hour"]),
-                                                                CORE_WINDOW_H, N_STEPS, COUPLING_HOURS)
+        screen_step = {int(round(h / COUPLING_HOURS)) - 1: i for i, h in enumerate(screen_hours)}
+        core_time_weights, core_row = window_steps(float(screen["jcm_peak_hour"]), N_STEPS, COUPLING_HOURS)
+        area = cell_area(np.asarray(alon), np.asarray(alat))
 
     @jax.jit
     def surface_pressure_of(carry):
@@ -176,7 +182,7 @@ def main() -> None:
     t0 = time.time()
     carry, daily, frames, block_ps = model.initial, {}, [], {}
     hourly_precip, hourly_ivt, coast_ivt = [], [], []    # North Pacific region (for J), coast cells (for the peak)
-    hourly_core = []                                     # ar_core: W_i(k) . |IVT_k| (ar_core_cost.py)
+    screen_core, window_ivt, pressure = {}, [], []       # ar_core: screen core means, |IVT| at the cost's steps
     for k in range(N_STEPS):
         if k % BLOCK_SIZE == 0:
             block_ps[k] = np.asarray(jax.device_get(surface_pressure_of(carry)))   # dJ/d(ln p_s) -> dJ/dp_s
@@ -187,13 +193,19 @@ def main() -> None:
         hourly_precip.append(fields["precipitation"][np_region].astype(np.float32))
         hourly_ivt.append(ivt[np_region].astype(np.float32))
         if screen is not None:
-            hourly_core.append(float((core_w[core_index[k]] * ivt).sum()))
+            if k in screen_step:
+                screen_core[screen_step[k]] = float((screen_w[screen_step[k]] * ivt).sum())
+            if core_time_weights[k] > 0:
+                window_ivt.append(ivt)
+            if ((k + 1) * COUPLING_HOURS) % PRESSURE_INTERVAL_H == 0:
+                pressure.append(((k + 1) * COUPLING_HOURS, fields["surface_pressure"].astype(np.float32),
+                                 fields["lowest_temperature"].astype(np.float32)))
         for name, value in fields.items():
             daily.setdefault(name, np.zeros((DAYS,) + value.shape))[k // STEPS_PER_DAY] += value / STEPS_PER_DAY
         if (k + 1) % (ANIMATION_HOURS // COUPLING_HOURS) == 0:
             frames.append(dict(hours=(k + 1) * COUPLING_HOURS, precipitation=hourly_precip[-1], ivt=hourly_ivt[-1]))
     if screen is not None and int(carry.step) != int(model.initial.step) + N_STEPS:
-        # the ivt_ar_core integrand picks its W row by this counter (section 3); an out-of-range index would be
+        # the ivt_ar_excess integrand picks its W row by this counter (section 3); an out-of-range index would be
         # clamped silently by JAX
         raise ValueError(f"the carry's step counter is {int(carry.step)} after {N_STEPS} steps from "
                          f"{int(model.initial.step)}: it does not count coupling steps")
@@ -221,11 +233,9 @@ def main() -> None:
     # ---------------- 2. JCM's peak ----------------
     rel_h = (np.arange(N_STEPS) + 1.0) * COUPLING_HOURS
     if screen is not None:
-        # ar_core: the peak and core are the screen's (frozen); this forecast must be the screen's trajectory.
-        hourly_core = np.array(hourly_core)
-        at_screen = np.rint(core_hours / COUPLING_HOURS).astype(int) - 1          # steps ending at the screen times
-        mismatch = float(np.abs(hourly_core[at_screen] / core_j_screen - 1.0).max())
-        print(f"{CASE}: core mean vs screen at hours {core_hours.tolist()}: max relative difference {mismatch:.2e}",
+        # ar_core: the peak time and target are the screen's; this forecast must be the screen's trajectory.
+        mismatch = float(np.abs(np.array([screen_core[i] for i in range(screen_hours.size)]) / screen_j - 1.0).max())
+        print(f"{CASE}: core mean vs screen at hours {screen_hours.tolist()}: max relative difference {mismatch:.2e}",
               flush=True)
         if mismatch > SCREEN_RTOL:
             raise ValueError(f"the forecast is not the screen's trajectory ({mismatch:.2e} > {SCREEN_RTOL:.2e}): run "
@@ -233,8 +243,19 @@ def main() -> None:
         peak_h = float(screen["jcm_peak_hour"])
         peak = dict(peak_found=True, peak_hour=peak_h, peak_lat=screen["jcm_peak_lat"],
                     peak_lon=screen["jcm_peak_lon"], peak_ivt=screen["jcm_peak_j_core"], region=screen["jcm_region"],
-                    matched_era5=screen["jcm_matched_era5"], screen_rel_difference=mismatch,
-                    core_window_h=CORE_WINDOW_H)
+                    matched_era5=screen["jcm_matched_era5"], screen_rel_difference=mismatch, cost_window_h=WINDOW_H)
+        # the level-set cores of the cost's steps (ar_core_cost.base_cores), seeded by the screen's core at the peak
+        window_ivt = np.stack(window_ivt)
+        peak_row = int(core_row[int(round(peak_h / COUPLING_HOURS)) - 1])
+        threshold, cores = base_cores(window_ivt, peak_row, screen_w[int(np.flatnonzero(screen_hours == peak_h)[0])] > 0,
+                                      area)
+        core_w, core_offset, base_area = excess_weights(cores, threshold, area, peak_row)
+        core_base = [following(f_k, core_k, threshold, area, base_area) for f_k, core_k in zip(window_ivt, cores)]
+        peak.update(excess_threshold=threshold, excess_base_area_km2=base_area,
+                    excess_core_mean=core_base[peak_row]["core_mean"])
+        print(f"{CASE}: level-set core |IVT| >= {threshold:.0f} kg m-1 s-1, {base_area / 1e6:.2f}e6 km2 at the peak; "
+              f"area ratio {[round(b['area_ratio'], 2) for b in core_base]}, core mean "
+              f"{[round(b['core_mean']) for b in core_base]} over the window", flush=True)
         print(f"{CASE}: JCM target AR peak {peak['peak_ivt']:.0f} kg m-1 s-1 (core mean) at hour {peak_h:.0f}, "
               f"{peak['peak_lat']:.2f}N {peak['peak_lon']:.2f}E ({peak['region']}); ERA5 peak {config['ERA5_PEAK']}",
               flush=True)
@@ -273,17 +294,32 @@ def main() -> None:
         }
         cost_arrays = dict(peak_mask=mask)
     else:
-        # ivt_ar_core: the step's W row by the carry's step counter (CoupledCarry.step: steps completed), since
+        # ivt_ar_excess = W_k . |IVT_k| - b_k on the base cores (ar_core_cost.py: exact gradient of the re-evaluated
+        # cost). The step's row by the carry's step counter (CoupledCarry.step: steps completed), since
         # jem.adjoint.checkpointed_value_and_grad passes the objective only (new carry, diagnostics) and a scalar
         # weight per step; the counter is an integer leaf, a constant of the differentiated step.
-        hourly = {fpv_common.COST: hourly_core}
-        core_w_j, core_index_j = jnp.asarray(core_w), jnp.asarray(core_index)
+        hourly_excess = np.zeros(N_STEPS)
+        hourly_excess[core_time_weights > 0] = [(w_k * f_k).sum() - b_k
+                                                for w_k, f_k, b_k in zip(core_w, window_ivt, core_offset)]
+        hourly = {fpv_common.COST: hourly_excess}
+        core_w_j, core_offset_j, core_row_j = jnp.asarray(core_w), jnp.asarray(core_offset), jnp.asarray(core_row)
         step0 = int(model.initial.step)
-        integrands = {fpv_common.COST: lambda new, diagnostics: jnp.sum(
-            core_w_j[core_index_j[new.step - step0 - 1]] * model.magnitude(
-                *(model.column_moisture(diagnostics)[k] for k in ("ivt_u", "ivt_v"))))}
-        cost_arrays = dict(ar_core_weights=core_w.astype(np.float32), ar_core_hours=core_hours,
-                           ar_core_step_index=core_index, ar_core_j_screen=core_j_screen)
+
+        def excess_integrand(new, diagnostics):
+            row = core_row_j[new.step - step0 - 1]
+            return jnp.sum(core_w_j[row] * model.magnitude(
+                *(model.column_moisture(diagnostics)[k] for k in ("ivt_u", "ivt_v")))) - core_offset_j[row]
+
+        integrands = {fpv_common.COST: excess_integrand}
+        cost_arrays = dict(
+            ar_excess_cores=cores, ar_excess_threshold=threshold, ar_excess_base_area_km2=base_area,
+            ar_excess_cell_area_km2=area, ar_excess_step_row=core_row,
+            ar_excess_area_ratio=np.array([b["area_ratio"] for b in core_base]),
+            ar_excess_core_mean=np.array([b["core_mean"] for b in core_base]),
+            screen_hours=screen_hours, screen_j_core=screen_j,
+            pressure_hours=np.array([h for h, _, _ in pressure]), orography=model.orography.astype(np.float32),
+            sixhourly_surface_pressure=np.stack([x for _, x, _ in pressure]),
+            sixhourly_lowest_temperature=np.stack([x for _, _, x in pressure]))
     J0 = {name: float(np.dot(weights, hourly[name])) for name in COSTS}
     mapped = peak_map_steps(peak_h, COUPLING_HOURS, BLOCK_SIZE)
     upper_at = {k for k, _ in mapped}
@@ -367,7 +403,7 @@ def main() -> None:
     np.savez(f"{OUTPUT}/results.npz", config=np.array(json.dumps(dict(config, **peak))), **cost_arrays, **arrays)
     print(f"wrote {OUTPUT}/results.npz", flush=True)
 
-    if EXPERIMENT in ("lead144", "ar_core") and CORE_WINDOW_H is None:   # the window test has no perturbation runs
+    if EXPERIMENT in ("lead144", "ar_core"):
         # ---------------- 6. stage A of the perturbation runs (docstring; fpv_gradient.py, steps 1 and 4) ----------
         if list(COSTS) != [fpv_common.COST]:
             raise ValueError(f"stage A needs the single cost {fpv_common.COST}; the costs are {list(COSTS)}")

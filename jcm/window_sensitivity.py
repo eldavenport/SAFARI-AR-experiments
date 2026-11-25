@@ -1,8 +1,11 @@
 """Averaging-window test of the AR-core cost (user, 2026-11-24): do the adjoint sensitivities change, or get noisier,
 when the cost averages fewer hours about the peak?
 
-One case, the ivt_ar_core cost over 1, 6 and 18 h about the JCM peak (run_ar_peak.sbatch ar_core_window <W>;
-../output/ar_core_window/w<W>/<case>/results.npz) and over the suite's 30 h (../output/ar_core/<case>/results.npz).
+One case, the frozen straightened-core cost ivt_ar_core over 1, 6 and 18 h about the JCM peak
+(../output/ar_core_window/w<W>/<case>/results.npz) and over its full 30 h (../output/ar_core/<case>/results.npz).
+Those runs were made with run_ar_peak.py at commit bbd6431 (``ar_core_window <W>``); the cost has since become
+ivt_ar_excess over 6 h, and a new stage-4 run of the case replaces the 30-h reference, so this script documents how
+../output/ar_core_window/window_sensitivity_<case>.csv (supporting_info S9) was made and cannot be rerun after that.
 For each sensitivity field g = dJ/d(field) and every state it is recorded at (lead = peak hour - state hour):
 - its Euclidean norm (the fields are per grid cell, so dJ = sum g dx);
 - the cosine of the angle to each longer window's g (1: the same pattern);

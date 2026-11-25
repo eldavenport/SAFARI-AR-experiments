@@ -1,12 +1,21 @@
-"""The AR-core cost ``ivt_ar_core`` of the AR-centric suite (plan of 2026-11-20, stage 4), model-free parts.
+"""The AR cost ``ivt_ar_excess`` of the AR-centric suite (user decisions 2026-11-24/25), model-free parts.
 
-J = sum_k w_k W_{i(k)} . |IVT_k|, with the frozen model-grid core weights W_t of screen/select_screen.py (W_t . |IVT_t| is
-the half-max core mean of the straightened target AR at the 6-hourly time t; ar_tools.cost.grid_weights). The times t
-are the target AR's IPART records within the JCM peak +/- 12 h (weights.npz ``hours``). Each record stands for the 6 h
-centred on it (plan: "Hourly integrand: the nearest 6-h weights"; user, 2026-11-22): a step k is in the cost if its
-interval lies in (t - 3 h, t + 3 h] for a record t, and then uses W_t. The w_k are equal and sum to 1, so every record
-counts equally (the plan's mean over the window times) and no step counts where the target AR is not tracked; a fully
-tracked case integrates peak - 15 h to peak + 15 h, one first detected at its peak peak - 3 h to peak + 15 h.
+Level-set core excess (supporting_info/README.md, "The cost region and functional"; ar_tools.cost): with f = |IVT|,
+M0 the largest f inside the target AR's screen core at the step ending at the JCM peak hour and c = HALF_MAX x M0,
+the core Omega_k at step k is the connected region of {f_k >= c} holding the AR maximum, and
+
+    J = (1 / n) sum_k (1 / A0) sum_{Omega_k} a (f_k - c),      A0 = area of the core at the peak step,
+
+over the n hourly steps whose interval lies in (peak - WINDOW_H / 2, peak + WINDOW_H / 2]; a = grid-cell area.
+- Base run and adjoint (run_ar_peak.py): the cores are found once (base_cores), from the peak step outwards by
+  largest shared area. J = sum_k w_k (W_k . f_k - b_k) with W_k = a Omega_k / A0 and b_k = c A_k / A0
+  (excess_weights). f - c vanishes on the core's boundary, so this frozen-core gradient is the exact gradient of J
+  re-evaluated on a perturbed run's own cores.
+- Perturbation runs (fpv_perturb.py): the cores are re-evaluated (following): at step k the region of {f'_k >= c}
+  sharing the most area with the base core of that step. The frozen-core value W_k . f'_k - b_k, the core area and
+  the core mean are kept as diagnostics (dJ = (A / A0) dJ1 + ((J1 - c) / A0) dA).
+The screen's frozen straightened-core weights (screen/select_screen.py: weights.npz) remain the check that a forecast
+repeats the screen's trajectory (model_weights) and give the seed of the peak-step core.
 """
 from __future__ import annotations
 
@@ -15,8 +24,11 @@ import pathlib
 
 import numpy as np
 
+from ar_tools.cost import HALF_MAX, core_integrals, gaussian_cell_area, level_set_core   # PYTHONPATH: run_ar_peak.sbatch, fpv_perturb.sbatch
+
 SCREEN = pathlib.Path(__file__).resolve().parents[1] / "output" / "jcm_screen"   # screen/collect_screen.py OUTPUT
-COST = "ivt_ar_core"
+COST = "ivt_ar_excess"
+WINDOW_H = 6.0     # "6h window at the peak" (user, 2026-11-24; supporting_info S9)
 RECORD_H = 6.0   # spacing of the IPART records = screen_forecast.SCREEN_INTERVAL_H (IPART's 6-hourly time step)
 RESULTS = SCREEN.parent / "ar_core"   # run_ar_peak's results.npz per case (run_ar_peak.sbatch ar_core: T255_OUTPUT)
 
@@ -51,39 +63,57 @@ def model_weights(path: pathlib.Path, alon: np.ndarray, alat: np.ndarray) -> tup
     return np.moveaxis(z["weights"][:, order, :], 1, 2), z["hours"].astype(float), z["j_core"].astype(float)
 
 
-def step_weights(hours: np.ndarray, n_steps: int, step_h: float) -> tuple[np.ndarray, np.ndarray]:
-    """(w_k, row of W per step k) for the steps k = 0 .. n_steps - 1, step k covering ((k) step_h, (k + 1) step_h].
-
-    w_k = 1/n on the n steps inside a record's (t - RECORD_H/2, t + RECORD_H/2], else 0. Steps outside every record get
-    the nearest record's row (a valid index for the integrand, which the sweep multiplies by w_k = 0).
-    """
-    hours = np.asarray(hours, dtype=float)
-    if hours.size == 0 or np.any(np.diff(hours) != RECORD_H):
-        raise ValueError(f"record hours {hours.tolist()} are not consecutive {RECORD_H:g}-hourly times")
+def window_steps(peak_hour: float, n_steps: int, step_h: float) -> tuple[np.ndarray, np.ndarray]:
+    """(w_k, row per step k) for the steps k = 0 .. n_steps - 1, step k covering (k step_h, (k + 1) step_h]: w_k = 1/n
+    on the n steps inside (peak - WINDOW_H / 2, peak + WINDOW_H / 2], else 0; the row is the step's position in the
+    window (clipped to it elsewhere: a valid index for the integrand, which the sweep multiplies by w_k = 0)."""
     end = (np.arange(n_steps) + 1.0) * step_h
-    half = RECORD_H / 2.0
-    inside = (end[:, None] - step_h >= hours[None, :] - half) & (end[:, None] <= hours[None, :] + half)
-    on = inside.any(axis=1)
-    # each record must cover its full 6 h of whole steps within the run
-    if on.sum() * step_h != hours.size * RECORD_H:
-        raise ValueError(f"records at {hours.tolist()} h do not each cover {RECORD_H:g} h of whole {step_h:g}-h steps "
-                         f"within the run's {end[-1]:g} h")
-    index = np.where(on, inside.argmax(axis=1), np.abs(end[:, None] - hours[None, :]).argmin(axis=1))
-    return on / on.sum(), index.astype(np.int32)
+    on = (end - step_h >= peak_hour - WINDOW_H / 2.0) & (end <= peak_hour + WINDOW_H / 2.0)
+    if on.sum() * step_h != WINDOW_H or not np.any(end[on] == peak_hour):
+        raise ValueError(f"the {WINDOW_H:g} h about the peak at {peak_hour:g} h are not whole {step_h:g}-h steps, one "
+                         f"ending at the peak, within the run's {end[-1]:g} h")
+    first = int(np.flatnonzero(on)[0])
+    return on / on.sum(), np.clip(np.arange(n_steps) - first, 0, int(on.sum()) - 1).astype(np.int32)
 
 
-def window_step_weights(hours: np.ndarray, peak_hour: float, window_h: float, n_steps: int,
-                        step_h: float) -> tuple[np.ndarray, np.ndarray]:
-    """step_weights restricted to the cost steps whose interval lies in (peak - window_h/2, peak + window_h/2]
-    (window_h = step_h: the one step ending at the peak), for the averaging-window test (user, 2026-11-24): equal
-    weights summing to 1 on those steps, the same row of W per step. Raises unless the target AR's records cover the
-    whole window."""
-    w, index = step_weights(hours, n_steps, step_h)
-    end = (np.arange(n_steps) + 1.0) * step_h
-    half = max(window_h / 2.0, step_h)          # a one-step window is the step ending at the peak
-    on = (w > 0) & (end - step_h >= peak_hour - half) & (end <= peak_hour + window_h / 2.0)
-    if on.sum() * step_h != window_h:
-        raise ValueError(f"the target AR's records (hours {np.asarray(hours).tolist()}) do not cover the {window_h:g} h "
-                         f"about the peak at {peak_hour:g} h")
-    return on / on.sum(), index
+def cell_area(alon: np.ndarray, alat: np.ndarray) -> np.ndarray:
+    """(lon, lat) grid-cell areas (km2) of the model's Gaussian grid (ar_tools.cost.gaussian_cell_area)."""
+    return np.ones((alon.size, 1)) * gaussian_cell_area(alon.size, alat.size)[None, :]
 
+
+def base_cores(fields: np.ndarray, peak_index: int, seed: np.ndarray, area: np.ndarray) -> tuple[float, np.ndarray]:
+    """(c, cores (n, lon, lat) bool) of the base run: ``fields`` are |IVT| (lon, lat) at the window's steps, ``seed``
+    the target AR's screen core at the peak step. c = HALF_MAX x the largest |IVT| in the seed there; the peak step's
+    core is the region of {f >= c} holding that maximum, the other steps' the region sharing the most area with the
+    neighbouring step's core, outwards from the peak. Raises if the AR leaves {f >= c} inside the window."""
+    f = fields[peak_index]
+    if not seed.any():
+        raise ValueError("empty seed: the screen has no core at the peak")
+    at = np.unravel_index(np.argmax(np.where(seed, f, -np.inf)), f.shape)
+    c = HALF_MAX * float(f[at])
+    start = np.zeros(f.shape, bool)
+    start[at] = True
+    cores = np.zeros(fields.shape, bool)
+    cores[peak_index] = level_set_core(f >= c, start, area, lon_axis=0)
+    for i in list(range(peak_index + 1, len(fields))) + list(range(peak_index - 1, -1, -1)):
+        cores[i] = level_set_core(fields[i] >= c, cores[i - 1 if i > peak_index else i + 1], area, lon_axis=0)
+        if not cores[i].any():
+            raise ValueError(f"no region of |IVT| >= {c:.0f} continues the core at window step {i}")
+    return c, cores
+
+
+def excess_weights(cores: np.ndarray, c: float, area: np.ndarray, peak_index: int
+                   ) -> tuple[np.ndarray, np.ndarray, float]:
+    """(W (n, lon, lat), b (n,), A0): the step's excess per unit base area is W_k . f_k - b_k (module docstring)."""
+    a0 = float(area[cores[peak_index]].sum())
+    return cores * area / a0, c * (cores * area).sum(axis=(1, 2)) / a0, a0
+
+
+def following(field: np.ndarray, base_core: np.ndarray, c: float, area: np.ndarray, a0: float) -> dict:
+    """One step of a (perturbed) run with its core re-evaluated: the region of {field >= c} sharing the most area with
+    the base core of that step. excess = the step's J term; frozen = the same on the base core (what a region that
+    does not follow gives); area_ratio = A / A0; core_mean = J1 (NaN if the AR has left {field >= c})."""
+    core = level_set_core(field >= c, base_core, area, lon_axis=0)
+    excess, a, mean = core_integrals(field, core, c, area)
+    return dict(excess=excess / a0, frozen=core_integrals(field, base_core, c, area)[0] / a0, area_ratio=a / a0,
+                core_mean=mean)

@@ -4,8 +4,10 @@
 From the state stage A saved at lead L before the peak (STATE_ROOT/<case>/carry_<k_p>.npz), in one process (runs
 repeat bit for bit only within a process; FORWARD_VALIDATION.md hardware table):
 1. base: the unperturbed run from k_p to the cost window's last step, J = sum of stage A's time weights x hourly
-   integrand: ivt_peak's fixed mask (as fpv_gradient), or with T255_EXPERIMENT=ar_core ivt_ar_core's frozen core
-   weights from run_ar_peak's results.npz (ar_core_cost.py), row ar_core_step_index[k] at step k;
+   integrand: ivt_peak's fixed mask (as fpv_gradient). With T255_EXPERIMENT=ar_core the cost is ivt_ar_excess
+   (ar_core_cost.py): J is re-evaluated on each run's own level-set cores (ar_core_cost.following, from the run's
+   |IVT| at the cost's steps and run_ar_peak's base cores, threshold and base area); the base-core value (stage A's
+   integrand, ``frozen``), the core area ratio and the core mean are saved per step as diagnostics;
 2. zero: the same with a zero perturbation through T255Model.perturbed; J and every hourly value must equal the
    base's bit for bit, or the task stops (the perturbation path itself changes nothing). The base J is also
    recorded against stage A's forecast J (J0_stage_A): equal where this GPU type reproduces stage A's trajectory
@@ -91,20 +93,28 @@ def main() -> None:
     oi, oj = window(model.olon, model.olat)
     sigma = np.asarray(model.atm_model.coords.vertical.centers)
     if ar_core:
-        # ivt_ar_core as run_ar_peak's integrand: step k uses the frozen core weights W of row step_index[k]
-        core_w_j = jnp.asarray(z["ar_core_weights"])
-        core_index_j = jnp.asarray(z["ar_core_step_index"])
-        spatial = lambda k: core_w_j[core_index_j[k]]   # noqa: E731
+        # ivt_ar_excess. In the jitted step: run_ar_peak's integrand W_row(k) . |IVT| - b_row(k) on the base cores;
+        # in run(): the cost on the run's own cores (ar_core_cost.following)
+        from ar_core_cost import excess_weights, following
+        cores, threshold = np.asarray(z["ar_excess_cores"]), float(z["ar_excess_threshold"])
+        area, core_row = np.asarray(z["ar_excess_cell_area_km2"], float), np.asarray(z["ar_excess_step_row"])
+        peak_row = int(core_row[int(round(float(summary_a["peak_hour"]) / COUPLING_HOURS)) - 1])
+        core_w, core_offset, base_area = excess_weights(cores, threshold, area, peak_row)
+        core_w_j, core_offset_j, core_row_j = jnp.asarray(core_w), jnp.asarray(core_offset), jnp.asarray(core_row)
+        spatial = lambda k: core_w_j[core_row_j[k]]   # noqa: E731
+        offset = lambda k: core_offset_j[core_row_j[k]]   # noqa: E731
     else:
         w = z["peak_mask"] * np.polynomial.legendre.leggauss(z["lat_atm"].size)[1][None, :]   # run_ar_peak, step 3
         w_j = jnp.asarray(w / w.sum())
         spatial = lambda k: w_j   # noqa: E731
+        offset = lambda k: 0.0   # noqa: E731
 
     @jax.jit
     def step(carry, k):
         new, diagnostics = model.step(carry)
         m = model.column_moisture(diagnostics)
-        value = jnp.sum(spatial(k) * model.magnitude(m["ivt_u"], m["ivt_v"]))
+        ivt = model.magnitude(m["ivt_u"], m["ivt_v"])
+        value = jnp.sum(spatial(k) * ivt) - offset(k)
         dyn = diagnostics["atm"].dynamics
         flux = diagnostics["atm"].physics["surface_exchange"]
         ocean = diagnostics["ocn"]
@@ -119,7 +129,7 @@ def main() -> None:
             evaporation=atm2(flux.evaporation),
             sst=ocean["sea_surface_temperature"][oi, oj],
             ocean_temperature=ocean["temp"][oi, oj, ::-1][..., :n_upper])              # Veros: bottom first
-        return new, value, fields
+        return new, value, fields, ivt
 
     def to_pressure(fields):
         """Sigma-level fields -> PRESSURE_LEVELS_HPA (lev first); 2-D fields unchanged."""
@@ -137,32 +147,46 @@ def main() -> None:
     keep = f.field_steps(k_p, last, COUPLING_HOURS)
 
     def run(carry, save_fields: bool):
-        hourly, saved = np.zeros(last + 1 - k_p), []
+        """(J, hourly integrand, saved fields, ar_core diagnostics per cost step). ar_core: ``hourly`` is the cost on
+        the run's own cores at the cost's steps; ``frozen`` the base-core value (stage A's integrand)."""
+        hourly, saved, extra = np.zeros(last + 1 - k_p), [], {}
         for k in range(k_p, last + 1):
-            carry, value, fields = step(carry, jnp.int32(k))
+            carry, value, fields, ivt = step(carry, jnp.int32(k))
             hourly[k - k_p] = float(value)
+            if ar_core and weights[k] > 0:
+                own = following(np.asarray(jax.device_get(ivt), float), cores[core_row[k]], threshold, area, base_area)
+                extra.setdefault("frozen", []).append(hourly[k - k_p])
+                for name in ("area_ratio", "core_mean"):
+                    extra.setdefault(name, []).append(own[name])
+                hourly[k - k_p] = own["excess"]
             if save_fields and k in keep:
                 saved.append(to_pressure(jax.device_get(fields)))
         J = float(np.dot(weights[k_p:], hourly))
         stacked = {n: np.stack([s[n] for s in saved]) for n in saved[0]} if saved else {}
-        return J, hourly, stacked
+        return J, hourly, stacked, {n: np.array(v) for n, v in extra.items()}
 
     t0 = time.time()
-    J0, hourly0, fields0 = run(start_carry, True)
+    J0, hourly0, fields0, extra0 = run(start_carry, True)
     J0_stage_A = float(np.dot(weights[k_p:], np.asarray(a_file["hourly_J"], float)[k_p:]))
     print(f"base J = {J0:.6f} ({time.time() - t0:.0f} s); stage A {J0_stage_A:.6f}", flush=True)
-    J_zero, hourly_zero, _ = run(model.perturbed(start_carry, np.zeros(unit.shape[:-1] + (n_layers,))), False)
+    J_zero, hourly_zero, _, _ = run(model.perturbed(start_carry, np.zeros(unit.shape[:-1] + (n_layers,))), False)
     if hourly_zero.tobytes() != hourly0.tobytes():
         raise RuntimeError(f"a zero perturbation changed J: {J_zero!r} vs {J0!r}; the comparison is invalid")
     print("zero perturbation: J bit-identical to the base", flush=True)
 
-    runs, arrays = {}, {}
+    runs, arrays = {}, {f"excess_base__{n}": x for n, x in extra0.items()}   # ar_core: frozen, area_ratio, core_mean
+    if ar_core and not np.allclose(extra0["frozen"], hourly0[weights[k_p:] > 0], rtol=1e-9, atol=0.0):
+        # the base run's own cores are stage A's cores, on which the two forms of the excess are the same sum
+        raise RuntimeError(f"the base run's cost on its own cores {hourly0[weights[k_p:] > 0]} differs from its "
+                           f"base-core value {extra0['frozen']}: not stage A's trajectory or cores")
     for a in f.AMPLITUDES_K:
         for sign in (1, -1):
             save = a == f.FIELD_AMPLITUDE_K
-            J, hourly, fields = run(model.perturbed(start_carry, full(sign * a * unit)), save)
+            J, hourly, fields, extra = run(model.perturbed(start_carry, full(sign * a * unit)), save)
             runs[(a, sign)] = J
             arrays[f"hourly_{'p' if sign > 0 else 'm'}{a:g}"] = hourly
+            for name, x in extra.items():
+                arrays[f"excess_{'p' if sign > 0 else 'm'}{a:g}__{name}"] = x
             for name, x in fields.items():
                 arrays[f"delta_{'p' if sign > 0 else 'm'}{a:g}__{name}"] = (x - fields0[name]).astype(np.float32)
             print(f"a = {sign * a:+g} K: J = {J:.6f}, dJ = {J - J0:+.5g} (pred {sign * a * dJ_per_K:+.5g})", flush=True)

@@ -66,6 +66,7 @@ class T255Model:
     olat: np.ndarray            # ocean T-point latitudes
     ocean_mask: np.ndarray      # (olon, olat), wet surface cells
     land_fraction: np.ndarray   # (alon, alat)
+    orography: np.ndarray       # (alon, alat), mean orography height (m; jcm TerrainData.orog)
     layer_depth: np.ndarray     # ocean T-point depths (m), surface first
     wet: np.ndarray             # (olon, olat, layer), wet cells, surface first
     initial: object             # the coupled carry at the start
@@ -227,6 +228,7 @@ def build_model(output_dir: str, ocean_initial: str = OCEAN_INITIAL, condensatio
     alat = np.degrees(np.asarray(coords.horizontal.latitudes))
     alon = np.degrees(np.asarray(coords.horizontal.longitudes))
     land_fraction = np.asarray(terrain.fmask)
+    orography = np.asarray(terrain.orog)
     print(atm_model.coords.nodal_shape, f"dt = {atm_model.dt_si.to_timedelta()}")
     # ------------------------------------------------------------------
     # The ocean: one-degree Veros on the Levitus grid, started per ocean_initial (notebook cell 6)
@@ -351,7 +353,7 @@ def build_model(output_dir: str, ocean_initial: str = OCEAN_INITIAL, condensatio
         raise ValueError(f"integrands {sorted(integrands)} differ from t255_common's {sorted(INTEGRAND_UNITS)}")
 
     return T255Model(coords=coords, atm_model=atm_model, setup=setup, alon=alon, alat=alat, olon=olon, olat=olat,
-                     ocean_mask=ocean_mask, land_fraction=land_fraction, layer_depth=layer_depth, wet=wet,
+                     ocean_mask=ocean_mask, land_fraction=land_fraction, orography=orography, layer_depth=layer_depth, wet=wet,
                      initial=initial, step=step, integrands=integrands, precipitation=precipitation,
                      column_moisture=column_moisture, magnitude=magnitude)
 

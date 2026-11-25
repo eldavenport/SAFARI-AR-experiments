@@ -264,7 +264,92 @@ in `cases.json` flags which cases are consistent with ERA5, for analyses that co
 ### The AR-following cost: 6 h at the peak (user 2026-11-24)
 The cost is to be composite-able and AR-relative, and must not depend on IPART tracking the target through a 24-h
 window (S8: 23 of 50 targets are not tracked through it; 29 of the 37 missing records are IPART's `max_area` discarding
-a merged region). Agreed: mean |IVT| over the AR's strongest part at the peak, re-evaluated in each run, over 6 h.
-6 h because (S9) it behaves like the instantaneous cost (cosine 0.87-0.98 against 1 h) with no added small-scale
-content, it is the detection cadence, and it does not rest on a single model step. Open: the region definition and
-whether IPART or TempestExtremes supplies the object; the JCM-side cyclone check.
+a merged region). Agreed: a measure of |IVT| over the AR's strongest part at the peak, re-evaluated in each run, over
+6 h. 6 h because (S9) it behaves like the instantaneous cost (cosine 0.87-0.98 against 1 h) with no added small-scale
+content, it is the detection cadence, and it does not rest on a single model step.
+
+### The cost region and functional: level-set core excess (user 2026-11-24/25)
+**Definition.** f = |IVT|. M0 = the largest f inside the target AR's IPART core at the base run's peak;
+c = HALF_MAX x M0 = M0 / 2 (the half-maximum of the 2026-11-20 decision, now one value per case), fixed from the base
+run. The core Omega(t) is the 4-connected region of {f >= c} that holds the AR maximum, re-evaluated at every hourly
+step of the 6 h about the base peak and in every run. A0 = area of the base core at the peak.
+
+    J = (1 / (A0 T)) int_T int_Omega(t) (f - c) dA dt        [kg m-1 s-1]
+
+i.e. the volume of the |IVT| dome above the plane at height c, per unit base area. With A the core area and J1 the
+core-mean f, J = (A / A0) (J1 - c): in the base run at the peak it is the core mean minus the threshold, and
+
+    dJ = (A / A0) dJ1 + ((J1 - c) / A0) dA                   (core intensity + core extent)
+
+J1, A and the two terms are saved from every run (free), so intensity and extent stay separable.
+
+**Why a level set (user: "I am fine with the level set concept").**
+- IPART is needed once, on the base run, to say which maximum is the target and when it peaks. The region itself
+  comes from the field, so it follows the AR in every run with no detector in the loop, and the cost no longer
+  depends on IPART holding the object at every time or on the IPART-versus-TempestExtremes choice (both stay
+  diagnostics; straightening stays for compositing in the base AR's frame).
+- A rigid displacement s of the AR gives int_Omega s . grad f dA = c oint s . n ds = 0: the cost responds to
+  intensity and extent, not position.
+- Check on the 50 screens, 6-hourly fields (S10 below).
+
+**Why the excess and not the core mean (user 2026-11-25: "as long as this reasoning is documented, I support it").**
+- A region that moves with the field adds a boundary term to the derivative: cells entering or leaving carry their
+  integrand. For the core mean J1 the variation is (1/A) int_Omega df dA + ((c - J1) / A) dA; reverse-mode
+  differentiation through a hard mask returns only the first term, so the adjoint would lack a term that the
+  perturbation runs contain. For the excess the integrand f - c vanishes on the boundary, so
+  dJ = (1 / (A0 T)) int int_Omega df dA dt exactly: the adjoint forcing is a uniform weight over the base-run core
+  and is the exact gradient of the cost that the perturbation runs evaluate on their own, moved core. An
+  adjoint-versus-perturbation difference then measures nonlinearity only.
+- On a grid the core is piecewise constant in the field, so for an infinitesimal perturbation both functionals have
+  the frozen-core gradient; they differ once a perturbation moves the boundary across cells, i.e. at the amplitudes
+  of the perturbation runs. There the excess stays within second order of the frozen-core prediction and the core
+  mean does not (SAFARI-AR-tools tests/test_cost.py: a 1 % perturbation of a Gaussian dome).
+- No smoothing constant is needed (a differentiable core mean would need a smoothed indicator and its width).
+- The threshold is fixed from the base run rather than following the perturbed maximum: a threshold h x max f puts a
+  weight -h A / A0, half the total with negative sign, on the single grid cell of the maximum.
+
+**Properties to keep in mind when reading results.**
+- Relative changes are larger than for the core mean, since c is subtracted: a uniform 1 % strengthening changes J by
+  about 0.01 J1, roughly 4 % of J at the median of the screens (J1 ~ 995, J ~ 249 kg m-1 s-1). Report responses in
+  absolute units or relative to J1.
+- Cells just below c have no first-order weight; a finite perturbation adds area once they cross c. This shows up as
+  nonlinearity, identified by the extent term.
+- Connectivity is not differentiable: a merger with a neighbouring region above c makes J jump (not at first order;
+  flagged by a large dA in a perturbation run).
+- J combines intensity and extent. The core mean J1 is the purer intensity measure and is kept as a diagnostic.
+
+**Implementation** (not yet run on a GPU; `jcm/README.md`). `ar_tools.cost.level_set_core`, `core_integrals`;
+`jcm/ar_core_cost.py` (window, base cores, weights, re-evaluation); `jcm/run_ar_peak.py` (cost `ivt_ar_excess`: cores
+from its hourly |IVT|, adjoint on the base cores); `jcm/fpv_perturb.py` (each run's cost on its own cores; the
+base-core value, area ratio and core mean saved per step). The earlier frozen straightened-core cost `ivt_ar_core`
+and its window test (S9) are in git history (commit bbd6431).
+
+### S10 `S10_level_set` (fig_level_set.py) - is the level-set core a usable, AR-following region?
+`screen/level_set.py` on each chosen case's `weights.npz` and `screen_ivt.npz` (6-hourly), table
+`output/jcm_screen/level_set.csv`; `figures_s10.sbatch`. **Not yet run** (the job was not named by the user): the
+table and figure are missing, and the numbers below are from an exploratory run of the same calculation at the peak
+and +/- 6 h (2026-11-24, approximate cell areas, not committed); replace them when the job has run.
+(a) Level-set core area against the straightened IPART core's footprint. (b) Share of the peak core's area still
+covered by the followed core, by time relative to the peak. (c) Followed excess relative to the peak's.
+
+Used for: **accepting the level-set core** (user 2026-11-24/25). Exploratory findings, 50 cases:
+- The core lies inside the IPART core footprint (>= 97 % of its area in every case): it does not leak into the
+  tropics or a neighbouring system. Area 0.14-2.35e6 km2 (median 1.05e6, about 35 % of the footprint); M0 500-2807
+  (median 1506), core mean 336-1814 (median 995), excess 86-505 (median 249) kg m-1 s-1.
+- The core moves by about half its own area in 6 h (overlap with the peak core: median 0.57 at -6 h, 0.58 at +6 h,
+  range 0-0.84), so a region frozen at the peak loses the AR within the 6-h window: the reason to follow it hourly.
+- Followed excess at -6 h / +6 h relative to the peak: median 0.96 / 0.86 (range 0.31-2.05 / 0-1.45), so IPART's peak
+  is not always the time of largest excess (the open point below).
+- Two cases to look at: npac_2022-10-17_12 (M0 2807 with a core of only 0.14e6 km2: a JCM cyclone?) and
+  npac_2015-10-20_18 (nothing above c continues the core at +6 h; the adjoint run stops with an error if the same
+  happens within its hourly +/- 3 h).
+
+**Open.** Whether the base peak time stays IPART's (the track's largest core mean; 11 of the 50 targets are first
+detected at their "peak", S8) or becomes the 6-hourly time of largest J within the screen's window.
+
+### Sea-level pressure in the JCM runs, for cyclone identification later (user 2026-11-25)
+The cyclone rule vets the observed event only. The stage-4 forward runs save 6-hourly global surface pressure and
+lowest-model-level temperature, and the model orography, from which sea-level pressure can be reduced offline
+(over the ocean surface pressure is sea-level pressure), so that JCM cyclones on a target AR can be identified and
+flagged after the runs. No case is rejected on this before the adjoint runs. npac_2022-10-17_12 is the first to check
+(M0 = 2807 kg m-1 s-1 with a core of 0.14e6 km2, compact vortex-like maxima in S8).

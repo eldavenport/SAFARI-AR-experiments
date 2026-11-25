@@ -1,33 +1,8 @@
 import numpy as np
 import pytest
 
-from ar_core_cost import model_weights, step_weights
-
-
-def test_step_weights_full_track():
-    # peak 126 h, records at peak - 12 .. peak + 12: steps ending 112 .. 141 (peak - 15 h, + 15 h], 6 per record
-    w, idx = step_weights(np.array([114.0, 120.0, 126.0, 132.0, 138.0]), n_steps=240, step_h=1)
-    end = np.arange(240) + 1.0
-    on = w > 0
-    assert end[on].min() == 112 and end[on].max() == 141 and on.sum() == 30
-    assert np.allclose(w[on], 1 / 30) and np.isclose(w.sum(), 1.0)
-    assert np.array_equal(np.bincount(idx[on]), [6] * 5)          # every record counts equally
-    assert idx[end == 117][0] == 0 and idx[end == 118][0] == 1      # step (116, 117] is 114's, (117, 118] 120's
-
-
-def test_step_weights_track_starting_at_peak():
-    # first detected at the peak (126 h): records 126, 132, 138 -> steps ending 124 .. 141 (peak - 3 h, + 15 h]
-    w, idx = step_weights(np.array([126.0, 132.0, 138.0]), n_steps=240, step_h=1)
-    end = np.arange(240) + 1.0
-    assert end[w > 0].min() == 124 and end[w > 0].max() == 141 and np.count_nonzero(w) == 18
-    assert w[end == 120][0] == 0                                    # peak - 6 h: no record within 3 h
-
-
-def test_step_weights_rejects_runs_too_short_or_gaps():
-    with pytest.raises(ValueError):
-        step_weights(np.array([126.0, 132.0, 138.0]), n_steps=140, step_h=1)   # 138 + 3 h past the run's end
-    with pytest.raises(ValueError):
-        step_weights(np.array([126.0, 138.0]), n_steps=240, step_h=1)          # not consecutive 6-h records
+from ar_core_cost import (WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights,
+                          window_steps)
 
 
 def test_model_weights_reorders_to_model_grid(tmp_path):
@@ -46,16 +21,71 @@ def test_model_weights_reorders_to_model_grid(tmp_path):
         model_weights(tmp_path / "weights.npz", lon, alat + 1.0)
 
 
-def test_window_step_weights_centres_on_the_peak():
-    from ar_core_cost import window_step_weights
-    hours = np.array([114.0, 120.0, 126.0, 132.0, 138.0])
-    full, index = step_weights(hours, 180, 1.0)
-    for window, first, last in ((1.0, 125, 125), (6.0, 123, 128), (18.0, 117, 134), (30.0, 111, 140)):
-        w, i = window_step_weights(hours, 126.0, window, 180, 1.0)      # step k covers (k, k + 1] h
-        assert np.flatnonzero(w).tolist() == list(range(first, last + 1))
-        assert np.isclose(w.sum(), 1.0) and np.array_equal(i, index)
-    assert np.array_equal(window_step_weights(hours, 126.0, 30.0, 180, 1.0)[0], full)
-    assert set(index[123:129]) == {2}                                     # the 6-h window uses the peak record only
+def test_window_steps_are_the_six_hours_about_the_peak():
+    w, row = window_steps(126.0, n_steps=240, step_h=1.0)          # step k covers (k, k + 1] h
+    on = np.flatnonzero(w)
+    assert on.tolist() == list(range(123, 129)) and np.allclose(w[on], 1 / WINDOW_H) and np.isclose(w.sum(), 1.0)
+    assert row[on].tolist() == [0, 1, 2, 3, 4, 5] and row[125] == 2                 # the step ending at the peak
+    assert row.min() == 0 and row.max() == 5                                        # valid everywhere
     with pytest.raises(ValueError):
-        window_step_weights(hours[2:], 126.0, 18.0, 180, 1.0)             # not tracked before the peak
+        window_steps(239.0, n_steps=240, step_h=1.0)                                # peak + 3 h past the run's end
+    with pytest.raises(ValueError):
+        window_steps(126.5, n_steps=240, step_h=1.0)                                # no step ends at the peak
+
+
+def test_cell_area_sums_to_the_sphere():
+    alon = np.arange(0.0, 360.0, 360.0 / 96)
+    alat = np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(48)[0]))
+    assert np.isclose(cell_area(alon, alat).sum(), 4 * np.pi * 6371.0 ** 2, rtol=1e-12)
+
+
+def moving_ar(n_lon=96, n_lat=48, shifts=(-2, -1, 0, 1, 2, 3), amp=1000.0):
+    """|IVT| (step, lon, lat): a dome moving one cell east per step across the 0/360 seam, plus a second, weaker one."""
+    i, j = np.mgrid[:n_lon, :n_lat].astype(float)
+    dome = lambda i0, j0, a: a * np.exp(-(((i - i0 + n_lon / 2) % n_lon - n_lon / 2) / 6.0) ** 2 - ((j - j0) / 3.0) ** 2)  # noqa: E731
+    return np.stack([dome(1.0 + s, 30.0, amp) + dome(50.0, 10.0, 0.8 * amp) + 20.0 for s in shifts])
+
+
+def test_base_cores_follow_the_ar_and_the_weights_give_the_excess():
+    fields = moving_ar()
+    area = cell_area(np.arange(96) * 3.75, np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(48)[0])))
+    seed = np.zeros(fields.shape[1:], bool)
+    seed[:6, 27:34] = True                       # the screen's core: covers the target, not the second dome
+    c, cores = base_cores(fields, 2, seed, area)
+    assert np.isclose(c, 0.5 * fields[2][seed].max())
+    assert all(core[int(round(1 + s)) % 96, 30] and not core[50, 10] for core, s in zip(cores, (-2, -1, 0, 1, 2, 3)))
+    assert cores[0][95, 30] and cores[0][0, 30]                                     # one region across the seam
+    W, b, a0 = excess_weights(cores, c, area, 2)
+    assert np.isclose(a0, area[cores[2]].sum()) and np.isclose((W[2] > 0).sum(), cores[2].sum())
+    for k in range(len(fields)):
+        direct = (area * (fields[k] - c))[cores[k]].sum() / a0
+        assert np.isclose((W[k] * fields[k]).sum() - b[k], direct, rtol=1e-12)
+        out = following(fields[k], cores[k], c, area, a0)                           # the base run follows itself
+        assert np.isclose(out["excess"], direct, rtol=1e-12) and np.isclose(out["frozen"], direct, rtol=1e-12)
+        assert np.isclose(out["excess"], out["area_ratio"] * (out["core_mean"] - c), rtol=1e-12)
+    with pytest.raises(ValueError):
+        base_cores(fields, 2, np.zeros_like(seed), area)
+    faded = fields.copy()
+    faded[5] *= 0.3                                                                 # the AR drops below c at the last step
+    with pytest.raises(ValueError):
+        base_cores(faded, 2, seed, area)
+
+
+def test_following_keeps_a_displaced_ar_and_separates_intensity_from_extent():
+    fields = moving_ar()
+    area = cell_area(np.arange(96) * 3.75, np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(48)[0])))
+    seed = np.zeros(fields.shape[1:], bool)
+    seed[:6, 27:34] = True
+    c, cores = base_cores(fields, 2, seed, area)
+    _, _, a0 = excess_weights(cores, c, area, 2)
+    base = following(fields[2], cores[2], c, area, a0)
+    # the same AR two cells further east at the peak step: the following cost is unchanged up to the Gaussian grid's
+    # zonally uniform areas (exactly here), the frozen one drops
+    moved = following(fields[4], cores[2], c, area, a0)
+    assert np.isclose(moved["excess"], base["excess"], rtol=1e-12) and moved["frozen"] < 0.95 * base["excess"]
+    # 10 % stronger: larger core and larger mean; the AR gone: zero excess, NaN mean
+    strong = following(1.1 * fields[2], cores[2], c, area, a0)
+    assert strong["area_ratio"] > 1.0 and strong["core_mean"] > base["core_mean"] and strong["excess"] > strong["frozen"]
+    gone = following(0.3 * fields[2], cores[2], c, area, a0)
+    assert gone["excess"] == 0.0 and gone["area_ratio"] == 0.0 and np.isnan(gone["core_mean"])
 

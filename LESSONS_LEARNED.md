@@ -96,4 +96,11 @@
   `screen.json` need a forecast (22 after the cyclone rule). Compute their indices from the new file.
 - Run one array task before the rest when a step is long (SAFARI-AR-tools LESSONS, `single_dome`).
 - `srun --export=NONE` on acompile loses PATH; call `/bin/bash -c` and the env's python by full path.
-- The cost-window runs: `T255_CORE_WINDOW_H` (run_ar_peak.sbatch `ar_core_window <W>`), ~32 min each without stage A.
+- The cost-window runs: `T255_CORE_WINDOW_H` (run_ar_peak.sbatch `ar_core_window <W>`), ~32 min each without stage A; removed
+  from the drivers with the frozen-core cost (last in commit bbd6431).
+- The level-set cost (2026-11-25). On a grid the core is piecewise constant in the field: a test of "the adjoint of
+  the re-evaluated cost is the base-core weight" with a 1e-6 perturbation passes for any functional, because no cell
+  crosses the threshold. Test at an amplitude that moves the boundary (ar_tools tests/test_cost.py).
+- The JCM env has no `ar_tools`; the ar_core branches of run_ar_peak.sbatch and fpv_perturb.sbatch put
+  SAFARI-AR-tools on PYTHONPATH (`ar_tools.cost` needs numpy, scipy and pandas only, all in `jcm-jem-veros`).
+- /tmp is node-local: a script in the session scratchpad cannot be run with `srun`; pass it on standard input.

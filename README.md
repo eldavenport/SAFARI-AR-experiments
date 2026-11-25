@@ -10,7 +10,7 @@ validation (FPV) runs, analysis in straightened AR coordinates. Tools: `SAFARI-A
 | 2 | `jcm/` | JCM-JEM-Veros drivers ported from SAFARI-DA 66fd8dc (`jcm/README.md`), port check on lead144 case pnw_2022-12-18 |
 | 3 | `jcm/screen_forecast.py`, `screen/` | 10-day JCM forward screen, IPART on JCM, frozen cost weights; 50 cases (17 / 17 / 16) -> `output/jcm_screen/cases.json` |
 | 3b | `screen/diagnose_detection.py`, `window_gaps.py`, `tempest_compare.py` | diagnostics behind the 2026-11-24 decisions: where IPART loses a target, window gaps, TempestExtremes as a second detector |
-| 4 | `jcm/run_ar_peak.sbatch ar_core`, `ar_core_window <W>`, `jcm/window_sensitivity.py` | adjoint with the AR-core cost; cost-window test (S9). On hold: the cost is being redefined as AR-following, 6 h at the peak |
+| 4 | `jcm/run_ar_peak.sbatch ar_core`, `jcm/fpv_perturb.sbatch ar_core` | adjoint and perturbation runs with the cost `ivt_ar_excess` (level-set core excess over the 6 h about the peak, `jcm/ar_core_cost.py`; reasoning in `supporting_info/README.md`). Implemented and unit-tested, not yet run on a GPU. The runs also save 6-hourly surface pressure for cyclone identification. The earlier frozen-core cost and its window test (S9, `jcm/window_sensitivity.py`) are at commit bbd6431 |
 | 5 | (to come) | FPV; straightened-space analysis |
 
 Stage 1: `sbatch --export=NONE --array=0-13 era5_candidates/sweep.sbatch`, then `era5_candidates/select.sbatch`.
