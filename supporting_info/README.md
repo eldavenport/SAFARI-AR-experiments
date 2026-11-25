@@ -326,23 +326,29 @@ and its window test (S9) are in git history (commit bbd6431).
 
 ### S10 `S10_level_set` (fig_level_set.py) - is the level-set core a usable, AR-following region?
 `screen/level_set.py` on each chosen case's `weights.npz` and `screen_ivt.npz` (6-hourly), table
-`output/jcm_screen/level_set.csv`; `figures_s10.sbatch`. **Not yet run** (the job was not named by the user): the
-table and figure are missing, and the numbers below are from an exploratory run of the same calculation at the peak
-and +/- 6 h (2026-11-24, approximate cell areas, not committed); replace them when the job has run.
+`output/jcm_screen/level_set.csv`; `figures_s10.sbatch` (job 36339293, 2026-11-25). The threshold c is fixed from
+the screen's peak time and the core is followed outward from it, 6 h at a time, by largest shared area.
 (a) Level-set core area against the straightened IPART core's footprint. (b) Share of the peak core's area still
 covered by the followed core, by time relative to the peak. (c) Followed excess relative to the peak's.
 
-Used for: **accepting the level-set core** (user 2026-11-24/25). Exploratory findings, 50 cases:
+Used for: **accepting the level-set core** (user 2026-11-24/25). Findings, 50 cases:
 - The core lies inside the IPART core footprint (>= 97 % of its area in every case): it does not leak into the
-  tropics or a neighbouring system. Area 0.14-2.35e6 km2 (median 1.05e6, about 35 % of the footprint); M0 500-2807
-  (median 1506), core mean 336-1814 (median 995), excess 86-505 (median 249) kg m-1 s-1.
+  tropics or a neighbouring system. Area 0.14-2.35e6 km2 (median 1.05e6, about a third of the footprint); c 250-1404
+  (median 753), core mean 336-1814 (median 995), excess 86-505 (median 249) kg m-1 s-1.
 - The core moves by about half its own area in 6 h (overlap with the peak core: median 0.57 at -6 h, 0.58 at +6 h,
-  range 0-0.84), so a region frozen at the peak loses the AR within the 6-h window: the reason to follow it hourly.
-- Followed excess at -6 h / +6 h relative to the peak: median 0.96 / 0.86 (range 0.31-2.05 / 0-1.45), so IPART's peak
-  is not always the time of largest excess (the open point below).
-- Two cases to look at: npac_2022-10-17_12 (M0 2807 with a core of only 0.14e6 km2: a JCM cyclone?) and
-  npac_2015-10-20_18 (nothing above c continues the core at +6 h; the adjoint run stops with an error if the same
-  happens within its hourly +/- 3 h).
+  range 0.13-0.83 / 0-0.84; median 0.34 / 0.28 at -/+ 12 h), so a region frozen at the peak loses the AR within the
+  6-h window: the reason to follow it hourly.
+- Followed excess relative to the peak's: median 0.80 / 0.96 / 0.86 / 0.72 at -12 / -6 / +6 / +12 h. The excess is
+  largest at IPART's peak in 13 of the 50 cases (at -12 / -6 / 0 / +6 / +12 h: 11 / 10 / 13 / 9 / 7); within
+  +/- 6 h only: 19 / 17 / 14. The largest excess exceeds the peak's by more than 10 % in 25 cases and by more than
+  20 % in 17. Cases matched to ERA5 have it at 0 h more often (11 of 29) than unmatched ones (2 of 21).
+- Mergers: npac_2014-10-12_12 at +12 h has 23 times the peak's excess on 8.3 times the area (the followed region
+  joins a neighbouring one above c; it sets the range of panel c). A "time of largest excess" rule would need a
+  guard against this.
+- Cases to look at: npac_2022-10-17_12 (c = 1404 with a core of only 0.14e6 km2: a JCM cyclone?) and
+  npac_2015-10-20_18 (nothing above c continues the core at +6 h, and its excess is 2.1 / 3.2 times the peak's at
+  -6 / -12 h, so IPART's peak is late in this AR's life; the adjoint run stops with an error if the core is lost
+  within its hourly +/- 3 h).
 
 **Open.** Whether the base peak time stays IPART's (the track's largest core mean; 11 of the 50 targets are first
 detected at their "peak", S8) or becomes the 6-hourly time of largest J within the screen's window.
