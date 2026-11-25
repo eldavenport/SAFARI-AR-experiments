@@ -8,10 +8,11 @@ Each entry: the figure, the data it shows, the decision it supported, and the da
 Data: IPART on ERA5 (ARCO, 1 deg, 6-hourly) for 14 October-March seasons with peaks 2010-01-07 .. 2023-01-06T18
 (`era5_candidates/sweep_season.py`, jobs 36045760 and 36046022). A track's peak is its record with the largest
 half-max core-mean |IVT|. "Eligible" = the 1033 Northern Hemisphere tracks whose peak lies in 140-250E, 10-65N, in
-October-March, non-relaxed (IPART length >= 2000 km); "pool" = the 922 of them that are coherent (S6). Selection of
-70: job 36048534 (`era5_candidates/select_candidates.py`; kept as `output/era5_candidates/ar_cases_n70.json`); the
-70 gave 39 valid JCM screens, so the list was extended to 90 (user 2026-11-21; job 36103971, the first 70 unchanged).
-Figures for the 90: job 36104656.
+October-March, non-relaxed (IPART length >= 2000 km); "pool" = the 922 of them that are coherent (S6). Selection history:
+70 candidates (job 36048534) gave 39 valid JCM screens, so the list went to 90 and then 99 (user 2026-11-21); on
+2026-11-24 the 99 were redrawn from the pool without cyclone-flagged tracks (job 36289939; last section). The
+earlier lists are in git history (`ar_cases_n70.json`, `ar_cases_n90.json`, last in commit 7bdfd77). Figures S1-S6
+below are for the current 99 (job 36290846); S1, S3 and S6 describe the pool and did not change.
 
 ### S1 `S1_intensity_by_longitude` (fig_era5_sampling.py) - intensity and season across the basin
 (a) Peak core-mean |IVT| of the pool by 20-deg band of peak-centroid longitude (box 25-75 %, whiskers 10-90 %).
@@ -43,12 +44,14 @@ than clean classes; later analyses should use continuous longitude and life-cycl
 in `ar_cases.json`). (Before the coherence filter of S6, 80 tracks showed spurious westward lifetime shifts below
 -50 deg; 2 remain.)
 
-### S4 `S4_candidates` (fig_era5_sampling.py) - the chosen 90
+### S4 `S4_candidates` (fig_era5_sampling.py) - the 99 candidates
 (a) Peak-time IPART axes (lines) and window-mean axis midpoints (markers) by region. (b) Peak month by region.
 
-Outcome: 30 / 30 / 30 candidates (west / central / east), peak core-mean |IVT| 774-1296 kg m-1 s-1 (region medians
-980 / 898 / 820). October still holds 38 of 90 peaks (Nov 20, Dec 15, Jan 14, Feb 3, Mar 0): within each region the
-strongest ARs are early-season ones. (The first 70: 24 / 23 / 23, 795-1296, medians 1011 / 913 / 824, 30 in October.) Accepted without season strata (user 2026-11-20); months recorded per case.
+Outcome: 33 / 33 / 33 candidates (west / central / east), peak core-mean |IVT| 767-1290 kg m-1 s-1 (region medians
+920 / 869 / 810; weakest per region 865 / 821 / 767). October holds 34 of 99 peaks (Nov 23, Dec 18, Jan 19, Feb 5,
+Mar 0): within each region the strongest ARs are early-season ones, less so since the cyclone rule (before it,
+October held 38 of the first 90; the west now peaks in December, 11 of 33). Accepted without season strata (user
+2026-11-20 and 2026-11-24); months recorded per case.
 Note that (a) shows axes only at the peak: most candidates reach land later (S5).
 
 ### S5 `S5_landfall` (fig_landfall_and_jumps.py) - landfall, and where the earlier SAFARI-DA cases went
@@ -59,8 +62,8 @@ window-mean axis midpoint of the IPART track whose contour contains that point a
 
 Used for: answering whether the candidates make landfall and why few earlier cases were chosen (user question,
 2026-11-20); no selection rule was changed. Findings:
-- 57 of the 90 candidates reach North American land during their track (west 13/30, central 16/30, east 28/30), but
-  only 7 at their peak (of the first 70: 47, and 5 at the peak). First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
+- 70 of the 99 candidates reach North American land during their track (west 16/33, central 23/33, east 31/33), but
+  only 12 at their peak (0 / 3 / 9). First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
   (IQR 42 to 88 h; contact after the peak in 97 %), central +24 h (6 to 48 h; 76 % after), east 0 h (-18 to 14 h;
   48 % before, 9 % same step, 42 % after). Western and central ARs peak well offshore; for eastern ARs contact and
   peak coincide within a day, in either order. "Contact" is lenient (any axis or contour point on land), so an AR's
@@ -68,10 +71,10 @@ Used for: answering whether the candidates make landfall and why few earlier cas
   ARs fit the life cycle in Xu et al. (2020a) as summarised in Xu et al. (2022, Introduction): early intensification,
   then weakening [verify against Xu et al. 2020a directly].
 - 31 of the 40 SAFARI-DA cases fall inside a tracked IPART AR at their coastal peak; 28 of those tracks are eligible,
-  mostly east-region tracks whose core-IVT peak is 0-24 h before the coastal peak. Only 3 are chosen
-  (pnw_2022-12-18, pnw_2016-10-05, pnw_2012-10-07): the others' peak core-mean IVT (450-899) is below their region's
-  cut-off (with 90 candidates: east 774, central 837, west 918; with 70: 795, 853, 949). Extending to 90 adds none:
-  the nearest misses are pnw_2017-11-13 (770, east), pnw_2015-12-13 (767, east) and pnw_2011-11-14 (876, west). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
+  mostly east-region tracks whose core-IVT peak is 0-24 h before the coastal peak. 7 are candidates
+  (pnw_2022-12-18, pnw_2016-10-05, pnw_2012-10-07, pnw_2017-11-13, pnw_2015-12-13, pnw_2021-10-15, pnw_2011-11-14;
+  the last four were not in the 90-candidate list: the cut-offs fell with the extension to 99 and the cyclone rule): the others' peak core-mean IVT
+  (450-819) is below their region's cut-off (east 767, central 821, west 865). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
   which favours moderate ARs that hit a given coast; the new ranking is by AR-core intensity over the whole basin.
 - 9 SAFARI-DA coastal peaks lie in no tracked IPART AR at that time (the IPART mask does not cover the coastal point,
   or the record was not tracked); not investigated.
