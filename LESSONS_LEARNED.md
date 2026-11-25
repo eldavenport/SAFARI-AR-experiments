@@ -85,7 +85,7 @@
 
 ## Detection diagnostics, cyclones and the cost window (2026-11-23/24)
 - IPART loses a target inside its cost window mostly through `max_area`: a THR anomaly region that merges two plumes
-  exceeds 1e7 km2 and is discarded whole (27 of 42 missing window records). Tracks therefore start or end at
+  exceeds 1e7 km2 and is discarded whole (29 of 37 missing window records in the 50 cases of 2026-11-24). Tracks therefore start or end at
   detection, not with the AR (supporting_info S8).
 - A plain |IVT| >= 250 threshold detector sees every missed target but does not tell odd objects from ARs;
   TempestExtremes DetectBlobs (Laplacian recipe) also sees all 250 window times, in ~25 s per case, and needs no time

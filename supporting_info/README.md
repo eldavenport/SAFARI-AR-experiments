@@ -132,45 +132,45 @@ valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 29
 ## Stage 4: the cost window of targets not tracked through peak +/- 12 h (2026-11-23)
 
 Data: `screen/window_gaps.py` on each chosen case's `records.pkl`, `weights.npz` and `screen_ivt.npz`, table
-`output/jcm_screen/window_gaps.csv`; job 36214969 (`figures_s8.sbatch`).
+`output/jcm_screen/window_gaps.csv`; job 36302910 (`figures_s8.sbatch`), for the 50 cases of 2026-11-24.
 
 ### S8 `S8_window_gaps` (fig_window_gaps.py) - is the AR absent where its track has no record?
-One map per case whose target has fewer than 5 records in the JCM peak +/- 12 h (26 of 50: 18 tracks start inside the
-window, 13 of them at the peak itself; 8 end inside it, 3 at the peak): JCM |IVT| at the first 6-h time without a
+One map per case whose target has fewer than 5 records in the JCM peak +/- 12 h (23 of 50: 14 tracks start inside the
+window, 11 of them at the peak itself; 9 end inside it, 3 at the peak): JCM |IVT| at the first 6-h time without a
 target record, the IPART objects then, and the target's outline 6 h later (start) or earlier (end). Titles: the nearest
 other object by IPART's linking distance (a link needs <= 1200 km) and "core IVT", the target's edge-record core
 weights applied to |IVT| at the gap time, relative to the edge core mean.
 
 Used for: **the time window of `ivt_ar_core`** (user 2026-11-23). Findings:
-- 22 of 26 gaps have no IPART object within the linking distance: no broken track to relink. 4 have a coexisting track
+- 20 of 23 gaps have no IPART object within the linking distance: no broken track to relink. 3 have a coexisting track
   within it (a split at the start, a merger at the end).
 - The plume is present all the same: core IVT is 0.73-1.02 (median 0.92) 6 h beyond the track, and 0.58-1.05 (median
-  0.88) 12 h beyond it for the 16 cases whose window reaches that far. The tracks start or end at IPART's detection,
+  0.87) 12 h beyond it for the 14 cases whose window reaches that far. The tracks start or end at IPART's detection,
   not with the AR; which IPART criterion fails then was not determined.
-- Core IVT of 1.00-1.02 before the first record (4 cases) means the plume was as strong before IPART detected it: the "peak"
+- Core IVT of 1.00-1.02 before the first record (3 cases) means the plume was as strong before IPART detected it: the "peak"
   of those tracks is their first detection, not necessarily the AR's strongest time.
-- npac_2016-11-28_06 and _12 (compact maxima near Japan, apparently one event) and npac_2012-10-18_12 (an outline
-  enclosing a second feature) are not classic AR shapes; flag them when classifying cases.
+- npac_2016-11-28_06 and _12 (compact maxima near Japan, apparently one event) are not classic AR shapes; flag them
+  when classifying cases.
 
 ## Detection, cyclones and the cost window (2026-11-24)
 
 No figure for the first three items; their tables are the record.
 
-**Where IPART loses the target** (`screen/diagnose_detection.py`, job 36216061, `output/jcm_screen/detection_diag.csv`).
-Of 250 window times (50 cases x 5), 42 have no target record: 27 because the THR anomaly region holding the plume
-exceeds `max_area` (1e7 km2) and is discarded whole, 10 because the plume is in another track, 4 a dropped track,
-1 below `min_area`. The paper's isoperimetric-quotient, strict L/W and maximum-length filters (absent from v3.6.1)
+**Where IPART loses the target** (`screen/diagnose_detection.py`, jobs 36216061 and 36302908,
+`output/jcm_screen/detection_diag.csv`; the 50 cases of 2026-11-24). Of 250 window times (50 cases x 5), 37 have no
+target record: 29 because the THR anomaly region holding the plume exceeds `max_area` (1e7 km2) and is discarded
+whole, 6 because the plume is in another track, 2 a dropped track. The paper's isoperimetric-quotient, strict L/W and maximum-length filters (absent from v3.6.1)
 would remove none of the 50 targets at their peak (Q 0.18-0.60, L/W >= 2.5).
 
 **IPART's `single_dome`** does not work on current libraries and takes 1.3-2.2 h per T255 screen on the tested ones
 (SAFARI-AR-tools LESSONS_LEARNED.md); dropped (user 2026-11-24: the slow-down is not worth it). Its test scripts were
 removed; the 50-case run in IPART's tested library versions was not completed.
 
-**TempestExtremes against IPART** (`screen/tempest_compare.py`, jobs 36280179 and 36280831,
-`output/jcm_screen/tempest_compare.csv`). DetectBlobs (v2.4.2, Laplacian recipe) tags an object over the IPART target
-at 250 of 250 window times, including the 42 without an IPART record; none exceeds 1e7 km2. At the peak it covers
-42-84% (median 63%) of the IPART object and lies inside it (median 100% of its area); L/W 2.9-10.3. It does not
-separate cyclone-related objects.
+**TempestExtremes against IPART** (`screen/tempest_compare.py`, jobs 36280179, 36280831 and 36302909,
+`output/jcm_screen/tempest_compare.csv`; the 50 cases of 2026-11-24). DetectBlobs (v2.4.2, Laplacian recipe) tags an object over the IPART target
+at 250 of 250 window times, including the 37 without an IPART record; none exceeds 1e7 km2 (largest 6.6e6). At the peak it covers
+25-86% (median 64%) of the IPART object and lies inside it (median 100% of its area); L/W 2.9-9.9. On the 50 cases
+of 2026-11-21 it did not separate the 8 cyclone-related objects (all 8 were tagged as ARs).
 
 **Tropical cyclones near the ERA5 ARs** (first pass: job 36280014 on the 99 candidates of 2026-11-21; IBTrACS v04r01,
 `data/ibtracs/README.md`). A best-track position within 8 deg of the AR axis in peak +/- 12 h: 17 of 99 candidates, 8
@@ -263,7 +263,7 @@ in `cases.json` flags which cases are consistent with ERA5, for analyses that co
 
 ### The AR-following cost: 6 h at the peak (user 2026-11-24)
 The cost is to be composite-able and AR-relative, and must not depend on IPART tracking the target through a 24-h
-window (S8: 26 of 50 targets are not tracked through it; 27 of the 42 missing records are IPART's `max_area` discarding
+window (S8: 23 of 50 targets are not tracked through it; 29 of the 37 missing records are IPART's `max_area` discarding
 a merged region). Agreed: mean |IVT| over the AR's strongest part at the peak, re-evaluated in each run, over 6 h.
 6 h because (S9) it behaves like the instantaneous cost (cosine 0.87-0.98 against 1 h) with no added small-scale
 content, it is the detection cadence, and it does not rest on a single model step. Open: the region definition and
