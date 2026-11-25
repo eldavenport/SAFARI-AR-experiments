@@ -13,7 +13,7 @@
 # The lead144 suite (user, 2026-11-16; t255_common "lead144"): the same 22 indices with the argument lead144,
 #   sbatch --export=NONE --time=01:15:00 --array=0,2,5,6,7,11,12,14,19,20,21,23,24,27,28,29,30,31,32,36,37,39%4 run_ar_peak.sbatch lead144
 # into output/ar_cases_peak_lead144/<case id>, with stage A of the perturbation runs (output/fpv_lead144/<case id>,
-# carries on scratch); needs forecast_compare_prefetch.sbatch lead144 first. An 8-day forecast (~5 min), one sweep
+# carries on scratch); needs SAFARI-DA's forecast_compare_prefetch.sbatch lead144 first. An 8-day forecast (~5 min), one sweep
 # of <= 180 steps at 8.3 s (COMPUTE_REFERENCE.md section 0) ~ 25 min and the forecast again to peak + 12 h with
 # three 2.33 GiB carry saves (~6 min): 1 h 15 min.
 #
@@ -22,6 +22,11 @@
 # into ../output/ar_core/<case id>, stage A into output/fpv_ar_core/<case id>; its inputs are prefetch_screen.sbatch's.
 # A 10-day forecast (the screen's: ~6 min), one sweep to the cost's last step, peak + 15 h <= 183 steps (peaks <= 168 h,
 # screen; ~26 min) and stage A (~6 min), as lead144: 1 h 15 min.
+#
+# Averaging-window test (user, 2026-11-24): the ar_core cost over only the <W> hours about the peak (1, 6 or 18; the
+# suite's own cost is 30 h for a fully tracked target), no stage A, into ../output/ar_core_window/w<W>/<case id>:
+#   sbatch --export=NONE --time=01:15:00 --array=0 run_ar_peak.sbatch ar_core_window <W>
+# (case 0, npac_2013-01-14_06: job 36199696 took 34 min with stage A.)
 #
 # Requires prefetch_02_t255.sbatch for this suite: sbatch --array=0-14%4 prefetch_02_t255.sbatch output/ar_cases_peak
 #
@@ -53,9 +58,12 @@ conda activate jcm-jem-veros
 unset LD_LIBRARY_PATH   # CUDA/cuDNN come from the jax[cuda12] wheels (run_02_t255.sbatch)
 
 test -n "${SLURM_ARRAY_TASK_ID}" || { echo "submit as an array job: sbatch --export=NONE --array=<cases>%4 $0"; exit 1; }
-if [[ "${1:-}" == ar_core ]]; then   # AR-centric suite: task i = case i of ../output/jcm_screen/cases.json (50)
+if [[ "${1:-}" == ar_core || "${1:-}" == ar_core_window ]]; then   # AR-centric suite: task i = case i of ../output/jcm_screen/cases.json (50)
     T255_CASE=$(python -c "import json, sys; print(json.load(open('../output/jcm_screen/cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}")
     export T255_CASE T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates T255_OUTPUT=../output/ar_core/${T255_CASE}
+    if [[ "$1" == ar_core_window ]]; then
+        export T255_CORE_WINDOW_H=${2:?window in hours} T255_OUTPUT=../output/ar_core_window/w${2}/${T255_CASE}
+    fi
 else
     export T255_AR_SUITE=output/ar_cases_peak
     T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}" "$T255_AR_SUITE")

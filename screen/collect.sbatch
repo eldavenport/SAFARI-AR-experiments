@@ -1,10 +1,10 @@
 #!/bin/bash
-# Stage 3: collect_screen.py (choose the suite's cases from the 70 JCM screens) and supporting figure S7
+# Stage 3: collect_screen.py (choose the suite's cases from the JCM screens) and supporting figure S7
 # (supporting_info/fig_jcm_screen.py). Run after screen/select_screen.sbatch.
 #
 #   cd /projects/$USER/SAFARI-AR-experiments && sbatch --export=NONE screen/collect.sbatch
 #
-# Resources: 70 small JSON files and one figure; acompile (short, light: SAFARI-DA CLAUDE.md rule 6), 1 CPU at
+# Resources: ~100 small JSON files and one figure; acompile (short, light: SAFARI-DA CLAUDE.md rule 6), 1 CPU at
 # MaxMemPerCPU 3840 MB.
 #SBATCH --job-name=ar-screen-collect
 #SBATCH --account=ucb-general

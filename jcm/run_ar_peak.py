@@ -70,7 +70,7 @@ from ar_landfall import (  # noqa: E402
     HALF_WINDOW_H, IVT_AR, MASK_RADIUS_KM, find_coast, flux_state_increment, peak_map_steps, peak_mask,
     peak_window_weights, region_of, window_peak,
 )
-from ar_core_cost import model_weights, screen_case, step_weights  # noqa: E402
+from ar_core_cost import model_weights, screen_case, step_weights, window_step_weights  # noqa: E402
 from rank_ar_peaks_era5 import BANDS, PEAK_ACCEPT_H, PEAK_SEARCH_H  # noqa: E402
 from t255_common import (  # noqa: E402
     AR_SUITE, ANIMATION_HOURS, BLOCK_SIZE, CASE, COUPLING_HOURS, DAYS, DEPTH_MAX, EXPERIMENT, LEAD144_HOURS, N_STEPS,
@@ -78,6 +78,9 @@ from t255_common import (  # noqa: E402
 )
 
 COSTS = {"precip_peak": "mm/day", "ivt_peak": "kg m-1 s-1"}
+# Averaging-window test (user, 2026-11-24; run_ar_peak.sbatch ar_core_window): with T255_CORE_WINDOW_H the ar_core cost
+# keeps only its steps within that many hours about the peak (ar_core_cost.window_step_weights) and stage A is skipped.
+CORE_WINDOW_H = float(os.environ["T255_CORE_WINDOW_H"]) if os.environ.get("T255_CORE_WINDOW_H") else None
 if EXPERIMENT in ("lead144", "ar_core"):
     COSTS = {"ivt_peak": COSTS["ivt_peak"]}                      # user, 2026-11-16: "ivt peak only"
     if EXPERIMENT == "ar_core":                                  # the AR-core cost only (ar_core_cost.py)
@@ -124,6 +127,9 @@ def main() -> None:
             pathlib.Path(__file__).resolve().parents[1] / screen["weights"], np.asarray(alon), np.asarray(alat))
         # the steps within 3 h of the target AR's records, each record's 6 h counting equally (ar_core_cost.py)
         core_time_weights, core_index = step_weights(core_hours, N_STEPS, COUPLING_HOURS)
+        if CORE_WINDOW_H is not None:    # averaging-window test: only the cost steps this close to the peak
+            core_time_weights, core_index = window_step_weights(core_hours, float(screen["jcm_peak_hour"]),
+                                                                CORE_WINDOW_H, N_STEPS, COUPLING_HOURS)
 
     @jax.jit
     def surface_pressure_of(carry):
@@ -227,7 +233,8 @@ def main() -> None:
         peak_h = float(screen["jcm_peak_hour"])
         peak = dict(peak_found=True, peak_hour=peak_h, peak_lat=screen["jcm_peak_lat"],
                     peak_lon=screen["jcm_peak_lon"], peak_ivt=screen["jcm_peak_j_core"], region=screen["jcm_region"],
-                    matched_era5=screen["jcm_matched_era5"], screen_rel_difference=mismatch)
+                    matched_era5=screen["jcm_matched_era5"], screen_rel_difference=mismatch,
+                    core_window_h=CORE_WINDOW_H)
         print(f"{CASE}: JCM target AR peak {peak['peak_ivt']:.0f} kg m-1 s-1 (core mean) at hour {peak_h:.0f}, "
               f"{peak['peak_lat']:.2f}N {peak['peak_lon']:.2f}E ({peak['region']}); ERA5 peak {config['ERA5_PEAK']}",
               flush=True)
@@ -360,7 +367,7 @@ def main() -> None:
     np.savez(f"{OUTPUT}/results.npz", config=np.array(json.dumps(dict(config, **peak))), **cost_arrays, **arrays)
     print(f"wrote {OUTPUT}/results.npz", flush=True)
 
-    if EXPERIMENT in ("lead144", "ar_core"):
+    if EXPERIMENT in ("lead144", "ar_core") and CORE_WINDOW_H is None:   # the window test has no perturbation runs
         # ---------------- 6. stage A of the perturbation runs (docstring; fpv_gradient.py, steps 1 and 4) ----------
         if list(COSTS) != [fpv_common.COST]:
             raise ValueError(f"stage A needs the single cost {fpv_common.COST}; the costs are {list(COSTS)}")

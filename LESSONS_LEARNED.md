@@ -78,3 +78,18 @@
   `-p acpu --qos=cpu-normal` and the same resources.
 - `select_screen.py`'s `screen.json` gives one reason for all invalid cases; which criterion (extent, relaxed,
   coherence, peak hour) failed is only in `records.pkl`.
+
+## Detection diagnostics, cyclones and the cost window (2026-11-23/24)
+- IPART loses a target inside its cost window mostly through `max_area`: a THR anomaly region that merges two plumes
+  exceeds 1e7 km2 and is discarded whole (27 of 42 missing window records). Tracks therefore start or end at
+  detection, not with the AR (supporting_info S8).
+- A plain |IVT| >= 250 threshold detector sees every missed target but does not tell odd objects from ARs;
+  TempestExtremes DetectBlobs (Laplacian recipe) also sees all 250 window times, in ~25 s per case, and needs no time
+  filter. Neither separates cyclone-related plumes: that needs track data (IBTrACS here).
+- IBTrACS netCDF: `time` is days since 1858-11-17; `nature` and `name` are char arrays; basin files overlap (drop
+  duplicate sid/time). The system `python3` has no numpy; use the env's python even for small checks.
+- Changing the candidate rule reorders `ar_cases.json`; screens are stored by case id, so only cases without a
+  `screen.json` need a forecast (22 after the cyclone rule). Compute their indices from the new file.
+- Run one array task before the rest when a step is long (SAFARI-AR-tools LESSONS, `single_dome`).
+- `srun --export=NONE` on acompile loses PATH; call `/bin/bash -c` and the env's python by full path.
+- The cost-window runs: `T255_CORE_WINDOW_H` (run_ar_peak.sbatch `ar_core_window <W>`), ~32 min each without stage A.

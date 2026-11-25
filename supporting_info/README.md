@@ -111,3 +111,142 @@ them matched to ERA5. Findings:
 - Matching is least frequent in the central region (8 of 19 valid). Invalid screens are those whose JCM forecast has
   no coherent, non-relaxed North Pacific AR peaking in the accepted hours; which criterion failed is not recorded in
   `screen.json` (it can be recovered from `records.pkl`). The stage-0 reference AR npac_2022-12-27_00 is among them.
+
+## Stage 4: the cost window of targets not tracked through peak +/- 12 h (2026-11-23)
+
+Data: `screen/window_gaps.py` on each chosen case's `records.pkl`, `weights.npz` and `screen_ivt.npz`, table
+`output/jcm_screen/window_gaps.csv`; job 36214969 (`figures_s8.sbatch`).
+
+### S8 `S8_window_gaps` (fig_window_gaps.py) - is the AR absent where its track has no record?
+One map per case whose target has fewer than 5 records in the JCM peak +/- 12 h (26 of 50: 18 tracks start inside the
+window, 13 of them at the peak itself; 8 end inside it, 3 at the peak): JCM |IVT| at the first 6-h time without a
+target record, the IPART objects then, and the target's outline 6 h later (start) or earlier (end). Titles: the nearest
+other object by IPART's linking distance (a link needs <= 1200 km) and "core IVT", the target's edge-record core
+weights applied to |IVT| at the gap time, relative to the edge core mean.
+
+Used for: **the time window of `ivt_ar_core`** (user 2026-11-23). Findings:
+- 22 of 26 gaps have no IPART object within the linking distance: no broken track to relink. 4 have a coexisting track
+  within it (a split at the start, a merger at the end).
+- The plume is present all the same: core IVT is 0.73-1.02 (median 0.92) 6 h beyond the track, and 0.58-1.05 (median
+  0.88) 12 h beyond it for the 16 cases whose window reaches that far. The tracks start or end at IPART's detection,
+  not with the AR; which IPART criterion fails then was not determined.
+- Core IVT of 1.00-1.02 before the first record (4 cases) means the plume was as strong before IPART detected it: the "peak"
+  of those tracks is their first detection, not necessarily the AR's strongest time.
+- npac_2016-11-28_06 and _12 (compact maxima near Japan, apparently one event) and npac_2012-10-18_12 (an outline
+  enclosing a second feature) are not classic AR shapes; flag them when classifying cases.
+
+## Detection, cyclones and the cost window (2026-11-24)
+
+No figure for the first three items; their tables are the record.
+
+**Where IPART loses the target** (`screen/diagnose_detection.py`, job 36216061, `output/jcm_screen/detection_diag.csv`).
+Of 250 window times (50 cases x 5), 42 have no target record: 27 because the THR anomaly region holding the plume
+exceeds `max_area` (1e7 km2) and is discarded whole, 10 because the plume is in another track, 4 a dropped track,
+1 below `min_area`. The paper's isoperimetric-quotient, strict L/W and maximum-length filters (absent from v3.6.1)
+would remove none of the 50 targets at their peak (Q 0.18-0.60, L/W >= 2.5).
+
+**IPART's `single_dome`** does not work on current libraries and takes 1.3-2.2 h per T255 screen on the tested ones
+(SAFARI-AR-tools LESSONS_LEARNED.md); dropped (user 2026-11-24: the slow-down is not worth it). Its test scripts were
+removed; the 50-case run in IPART's tested library versions was not completed.
+
+**TempestExtremes against IPART** (`screen/tempest_compare.py`, jobs 36280179 and 36280831,
+`output/jcm_screen/tempest_compare.csv`). DetectBlobs (v2.4.2, Laplacian recipe) tags an object over the IPART target
+at 250 of 250 window times, including the 42 without an IPART record; none exceeds 1e7 km2. At the peak it covers
+42-84% (median 63%) of the IPART object and lies inside it (median 100% of its area); L/W 2.9-10.3. It does not
+separate cyclone-related objects.
+
+**Tropical cyclones near the ERA5 ARs** (first pass: job 36280014 on the 99 candidates of 2026-11-21; IBTrACS v04r01,
+`data/ibtracs/README.md`). A best-track position within 8 deg of the AR axis in peak +/- 12 h: 17 of 99 candidates, 8
+of the 50 chosen cases (Walaka 2018, Champi 2015, Phanfone 2014, Prapiroon 2012, Hagibis 2019, Nuri 2014, Oho 2015,
+Yamaneko 2022; all October to early December; 6 of the 8 within 100 km of the axis; 4 of the 8 JCM targets matched the
+ERA5 AR). This led to the rejection rule below.
+
+### S9 `S9_cost_window` (fig_cost_window.py) - does a shorter cost window make the sensitivities noisier?
+Case npac_2013-01-14_06, the `ivt_ar_core` cost over 1, 6 and 18 h about the peak (jobs 36279943-45,
+`run_ar_peak.sbatch ar_core_window <W>`) and the suite's 30 h (job 36199696); `jcm/window_sensitivity.py`, table
+`output/ar_core_window/window_sensitivity_npac_2013-01-14_06.csv` (job 36284682). Rows: cosine of the angle to the
+30-h sensitivity, norm relative to it, power-weighted mean zonal wavenumber; columns: SST and surface pressure.
+
+Used for: **the averaging window of an AR-following cost** (user 2026-11-24). Findings, one case:
+- No sign of noise: the mean zonal wavenumber of the 1-h and 6-h sensitivities is within about 10% of the 30-h one at
+  leads beyond 14 h, in every field examined, with no consistent sign.
+- Shorter windows give larger sensitivities: norms 1.2-1.6 (1 h), 1.05-1.5 (6 h), 1.0-1.3 (18 h) times the 30-h norm.
+- The pattern changes between short and long windows, not within them: cosine to 30 h is 0.93-0.98 for 18 h, 0.71-0.93
+  for 6 h and 0.62-0.90 for 1 h (leads >= 6 h), while 1 h against 6 h is 0.87-0.98 (SST) and 0.88-0.91 (surface
+  pressure). J itself is 1177, 1168, 1146 and 1071 kg m-1 s-1 for 1, 6, 18 and 30 h.
+- Caveat: the 30-h and 18-h costs follow the AR through 5 and 3 IPART cores, the 1-h and 6-h costs use the peak core
+  only, so window length and region are not separated here.
+
+## Decisions of 2026-11-24 and their reasoning
+
+### Cyclone rejection rule (user 2026-11-24)
+**Rule.** An ERA5 track is rejected if an IBTrACS best-track position, at any stage (tropical, subtropical, mixed,
+extratropical, disturbance), lies within 8 deg of great-circle arc of its peak-time IPART axis at any time in peak
++/- 12 h (`era5_candidates/tc_flag.py`). It is applied to the whole coherent pool before ranking
+(`select_candidates.py`), and the list is refilled strongest-first within each region from what remains. Table:
+`output/era5_candidates/tc_flag.csv` (every coherent pool track, its nearest storm in the window and the flag).
+
+**Result** (job 36289939). 40 of the 922 coherent pool tracks are flagged. The 99 candidates lose the 17 flagged ones
+and gain the next strongest unflagged tracks (12 west, 4 central, 1 east); the weakest candidate is now 767 instead of
+774 kg m-1 s-1. Peak months of the 99: Oct 34, Nov 23, Dec 18, Jan 19, Feb 5, Mar 0 (before: Oct 38 of the first 90).
+55 of the 99 have a storm somewhere in the two basins in their window, the nearest at 1037 km; it is recorded per case
+as `era5_tc_name`, `era5_tc_sid`, `era5_tc_distance_km` in `ar_cases.json` and `cases.json` (a label, not a filter).
+
+**Why reject.** The suite is meant to be a set that would generally be accepted as ARs, composited in AR-relative
+coordinates. A moisture plume wrapped around or fed by a tropical cyclone has a different structure and different
+dynamics (a warm-core vortex at one end, sensitivity dominated by the cyclone's track and intensity), and at T255 JCM
+does not represent the cyclone well. Detection alone does not separate them: neither IPART's geometry filters nor
+TempestExtremes' DetectBlobs removed any of the 8 flagged chosen cases (above).
+
+**Why this form.**
+- *8 deg*: the radius the TempestExtremes AR workflow uses to remove AR points near tropical-cyclone track points
+  (`NodeFileFilter --bydist 8.0 --invert`) [citation to insert: Ullrich et al. 2021, GMD 14, 5023-5048,
+  doi:10.5194/gmd-14-5023-2021, Sect. 3.5.2; the command and radius were retrieved through a summarising tool twice
+  and remain to be checked against the paper's text]. Not tuned here. Sensitivity to it is small: of the 40 flagged pool tracks 27 have the storm
+  within 330 km of the axis and 13 at 340-790 km; a 9 deg radius would add two tracks (923 and 947 km). Among the 50
+  cases first chosen, the 8 flagged ones are at 34-328 km and the next nearest storm is beyond 1000 km, so any radius
+  from 3 to 9 deg removes the same 8.
+- *Best tracks, not model fields*: TempestExtremes finds the cyclones in the model's own fields (MSLP, upper-level
+  thickness), which the JCM screens did not save. For the observed event the best track is the reference.
+- *Whole event rejected, any stage*: the studies below mask the cyclone's neighbourhood out of an AR field, which
+  suits a climatology. Here one object per case is followed and differentiated, so a case with a cyclone on its axis
+  is dropped whole. Extratropical-stage positions count because a transitioning typhoon still shapes the plume: of the
+  40 flagged tracks the nearest position is extratropical for 17, mixed for 7, tropical for 15 and a disturbance for 1.
+- *Pool-wide, then strongest-first; no season restriction* (user): one rule, stated once. The season shifts later as
+  a consequence (the 40 flagged tracks peak in October (30), November (7) and December (3)) without discarding the unflagged October ARs.
+- *Not moving the western boundary east*: cyclones recurve across the basin (Walaka and Oho are central Pacific
+  storms), and 22 west cases, 10 of them winter ones, would be lost.
+
+**Other studies doing something similar** (to be cited after checking each against its text):
+- Ullrich et al. (2021), as above: AR mask points within 8 deg of detected tropical-cyclone track points are removed;
+  stated reason (as retrieved): cyclones are sometimes picked up by the AR detection because of their large IVT.
+- Zhang, Yang, Ong and Tan (2025, arXiv:2510.03627, Supporting Information Sect. 2.4): "Fields within a 4 deg circle
+  around the systems' center are considered non-AR systems", centres from IBTrACS (tropical cyclones, storms,
+  depressions and subtropical cyclones). [citation to insert; journal version to be confirmed]
+- [citation to insert: a 2026 J. Meteor. Soc. Japan study (Wu et al.) that removes the cyclone circulation with the
+  radius of the outermost closed isobar; seen only in a search result, not read.]
+- [citation to insert: observational studies of ARs formed from recurving western North Pacific typhoons, for the
+  physical argument.]
+Ours is stricter than these in consequence (the event is dropped, not masked) and uses twice the Zhang et al. radius.
+
+**Limits.** The rule vets the observed event. A JCM target that is not the ERA5 AR is a different object, and a JCM
+forecast can develop or miss a cyclone on its own; the JCM-side check is deferred. Best tracks cover named systems
+only, so the rule does not remove ARs associated with ordinary extratropical cyclones (by design).
+
+### Why four valid screens were not chosen (user question 2026-11-24)
+The 50 are filled per region (17 / 17 / 16; no region fills another's quota, S1-S2). Before the cyclone rule the west
+and central regions each had 19 valid screens, two more than their quota; the four weakest of those
+(npac_2016-12-28_12, npac_2017-12-09_12, npac_2020-12-13_00, npac_2022-01-29_18) were therefore not needed. With the 8
+flagged cases gone they are the first replacements.
+
+### JCM targets that are not the ERA5 AR (user 2026-11-24)
+Kept. The suite is about the sensitivities of the JCM AR, not about reproducing the observed one; `jcm_matched_era5`
+in `cases.json` flags which cases are consistent with ERA5, for analyses that compare with observations.
+
+### The AR-following cost: 6 h at the peak (user 2026-11-24)
+The cost is to be composite-able and AR-relative, and must not depend on IPART tracking the target through a 24-h
+window (S8: 26 of 50 targets are not tracked through it; 27 of the 42 missing records are IPART's `max_area` discarding
+a merged region). Agreed: mean |IVT| over the AR's strongest part at the peak, re-evaluated in each run, over 6 h.
+6 h because (S9) it behaves like the instantaneous cost (cosine 0.87-0.98 against 1 h) with no added small-scale
+content, it is the detection cadence, and it does not rest on a single model step. Open: the region definition and
+whether IPART or TempestExtremes supplies the object; the JCM-side cyclone check.

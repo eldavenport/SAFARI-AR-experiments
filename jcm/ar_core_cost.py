@@ -70,3 +70,20 @@ def step_weights(hours: np.ndarray, n_steps: int, step_h: float) -> tuple[np.nda
                          f"within the run's {end[-1]:g} h")
     index = np.where(on, inside.argmax(axis=1), np.abs(end[:, None] - hours[None, :]).argmin(axis=1))
     return on / on.sum(), index.astype(np.int32)
+
+
+def window_step_weights(hours: np.ndarray, peak_hour: float, window_h: float, n_steps: int,
+                        step_h: float) -> tuple[np.ndarray, np.ndarray]:
+    """step_weights restricted to the cost steps whose interval lies in (peak - window_h/2, peak + window_h/2]
+    (window_h = step_h: the one step ending at the peak), for the averaging-window test (user, 2026-11-24): equal
+    weights summing to 1 on those steps, the same row of W per step. Raises unless the target AR's records cover the
+    whole window."""
+    w, index = step_weights(hours, n_steps, step_h)
+    end = (np.arange(n_steps) + 1.0) * step_h
+    half = max(window_h / 2.0, step_h)          # a one-step window is the step ending at the peak
+    on = (w > 0) & (end - step_h >= peak_hour - half) & (end <= peak_hour + window_h / 2.0)
+    if on.sum() * step_h != window_h:
+        raise ValueError(f"the target AR's records (hours {np.asarray(hours).tolist()}) do not cover the {window_h:g} h "
+                         f"about the peak at {peak_hour:g} h")
+    return on / on.sum(), index
+

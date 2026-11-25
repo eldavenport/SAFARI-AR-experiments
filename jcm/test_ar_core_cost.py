@@ -44,3 +44,18 @@ def test_model_weights_reorders_to_model_grid(tmp_path):
     assert np.allclose((W[1] * ivt).sum(), (w[1] * ivt[:, ::-1].T).sum())
     with pytest.raises(ValueError):
         model_weights(tmp_path / "weights.npz", lon, alat + 1.0)
+
+
+def test_window_step_weights_centres_on_the_peak():
+    from ar_core_cost import window_step_weights
+    hours = np.array([114.0, 120.0, 126.0, 132.0, 138.0])
+    full, index = step_weights(hours, 180, 1.0)
+    for window, first, last in ((1.0, 125, 125), (6.0, 123, 128), (18.0, 117, 134), (30.0, 111, 140)):
+        w, i = window_step_weights(hours, 126.0, window, 180, 1.0)      # step k covers (k, k + 1] h
+        assert np.flatnonzero(w).tolist() == list(range(first, last + 1))
+        assert np.isclose(w.sum(), 1.0) and np.array_equal(i, index)
+    assert np.array_equal(window_step_weights(hours, 126.0, 30.0, 180, 1.0)[0], full)
+    assert set(index[123:129]) == {2}                                     # the 6-h window uses the peak record only
+    with pytest.raises(ValueError):
+        window_step_weights(hours[2:], 126.0, 18.0, 180, 1.0)             # not tracked before the peak
+

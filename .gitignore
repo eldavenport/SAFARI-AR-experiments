@@ -4,3 +4,6 @@
 __pycache__/
 .pytest_cache/
 **/logs/*.out
+# per-case diagnostics; their concatenations (output/jcm_screen/*.csv) are tracked
+output/jcm_screen/*/detection_diag.json
+output/jcm_screen/*/tempest.json

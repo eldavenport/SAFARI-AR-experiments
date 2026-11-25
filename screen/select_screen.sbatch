@@ -2,7 +2,7 @@
 # Stage 3: select_screen.py (IPART on one JCM screen, target AR, frozen core weights), one case per array task
 # (task i = case i of output/era5_candidates/ar_cases.json); needs jcm/screen.sbatch's screen_ivt.npz.
 #
-#   cd /projects/$USER/SAFARI-AR-experiments && sbatch --export=NONE --array=0-69 screen/select_screen.sbatch
+#   cd /projects/$USER/SAFARI-AR-experiments && sbatch --export=NONE --array=<i,j,...> screen/select_screen.sbatch
 #
 # Resources: IPART memory grows with the field size: ~37 MB per 1-deg 6-h step (ERA5 sweep, LESSONS), T255 has 4.5x
 # the cells, so ~165 MB x 40 steps ~ 7 GB; acpu, 4 CPUs at MaxMemPerCPU 3840 MB = 15.36 GB. The ERA5 check ran 1.5 s

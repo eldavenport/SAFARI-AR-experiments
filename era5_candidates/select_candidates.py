@@ -10,11 +10,16 @@
 - Region = tercile of the axis-midpoint longitude averaged over the cost window (peak +/- HALF_WINDOW_H) among all
   eligible tracks: ARs move ~13 deg in that window and ~35 deg over their lives (supporting_info/README.md, S2-S3), so
   the region is defined where the cost is measured.
+- No tropical cyclone (user 2026-11-24): a coherent track is rejected if an IBTrACS best-track position lies within
+  tc_flag.NEAR_DEG of its peak-time axis in the cost window (tc_flag.py; supporting_info/README.md). Applied to the
+  whole pool before ranking, so the list is refilled strongest-first from what remains; the regions are those of the
+  coherent pool (a geographic partition, unchanged by the rejection).
 - N_CANDIDATES split equally over the regions (remainder to the western ones), strongest first within each. No
   time gap; a track is skipped as the same AR if, at its peak time, its axis lies within IPART's linking distance
   (MAX_HAUSDORFF_KM) of an already chosen track's axis.
 
-Writes OUTPUT/ar_cases.json (fields of the SAFARI-DA ar_cases.json, start = peak - LEAD_H), candidates.pkl, pool.pkl.
+Writes OUTPUT/ar_cases.json (fields of the SAFARI-DA ar_cases.json, start = peak - LEAD_H; era5_tc_* = the nearest
+storm in the window, if any), candidates.pkl, pool.pkl and tc_flag.csv (the pool's cyclone table).
 """
 from __future__ import annotations
 
@@ -27,6 +32,7 @@ from ar_tools.detect import DETECT_PARAMS, MAX_HAUSDORFF_KM, THR_HALF_DAYS, link
 from ar_tools.straighten import EARTH_RADIUS_KM
 from common import (COLD_MONTHS, FIRST_PEAK, LAST_PEAK, LEAD_H, N_CANDIDATES, NORTH_PACIFIC_EXTENT, OUTPUT,
                     SCREEN_H)
+from tc_flag import NEAR_DEG, load_tracks, nearest_storm
 
 HALF_WINDOW_H = 12      # cost window peak +/- 12 h (plan; SAFARI-DA ar_landfall.HALF_WINDOW_H)
 N_REGIONS = 3           # longitude terciles (user 2026-11-20)
@@ -88,13 +94,24 @@ def pool(rec: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def choose(rec: pd.DataFrame, n: int = N_CANDIDATES) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(chosen peaks, eligible pool incl. incoherent tracks, flagged); chosen ordered by region, then strength."""
+def case_id(peak_time) -> str:
+    return f"npac_{np.datetime_as_string(np.datetime64(peak_time, 'h'), unit='h').replace('T', '_')}"
+
+
+def choose(rec: pd.DataFrame, n: int = N_CANDIDATES, storms: pd.DataFrame | None = None
+           ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(chosen peaks, eligible pool incl. incoherent and cyclone-flagged tracks); chosen ordered by region, then
+    strength. ``storms``: tc_flag.load_tracks() best tracks; without them no track is flagged."""
     eligible = pool(rec)
+    attrs = eligible.attrs
+    tc = [nearest_storm(p.time, p.axis_y, p.axis_x, storms, HALF_WINDOW_H) if storms is not None else
+          dict(near_tc=False) for p in eligible.itertuples()]
+    eligible = eligible.join(pd.DataFrame(tc, index=eligible.index))
+    eligible.attrs = attrs
     quota = [n // N_REGIONS + (k < n % N_REGIONS) for k in range(N_REGIONS)]
     by_time = rec.set_index(["track", "time"]).sort_index()
     chosen, skipped = [], 0
-    for _, p in eligible[eligible.coherent].sort_values("j_core", ascending=False).iterrows():
+    for _, p in eligible[eligible.coherent & ~eligible.near_tc].sort_values("j_core", ascending=False).iterrows():
         if quota[p.region] == 0:
             continue
         same = False
@@ -110,7 +127,8 @@ def choose(rec: pd.DataFrame, n: int = N_CANDIDATES) -> tuple[pd.DataFrame, pd.D
         chosen.append(p)
         quota[p.region] -= 1
     out = pd.DataFrame(chosen, columns=eligible.columns).sort_values(["region", "j_core"], ascending=[True, False])
-    print(f"{rec.track.nunique()} NH tracks, {len(eligible)} eligible, {int(eligible.coherent.sum())} coherent; region bounds "
+    print(f"{rec.track.nunique()} NH tracks, {len(eligible)} eligible, {int(eligible.coherent.sum())} coherent, "
+          f"{int((eligible.coherent & eligible.near_tc).sum())} of them near a cyclone; region bounds "
           f"{eligible.attrs['region_bounds']} deg E; chose {len(out)} ({out.region.value_counts().sort_index().tolist()}"
           f" per region), skipped {skipped} as the same AR; unfilled quota {quota}")
     out.attrs = eligible.attrs
@@ -118,14 +136,21 @@ def choose(rec: pd.DataFrame, n: int = N_CANDIDATES) -> tuple[pd.DataFrame, pd.D
 
 
 def main() -> None:
-    cand, eligible = choose(load_records())
+    cand, eligible = choose(load_records(), storms=load_tracks())
     cand.to_pickle(OUTPUT / "candidates.pkl")
     eligible.to_pickle(OUTPUT / "pool.pkl")
+    table = eligible[eligible.coherent].sort_values("j_core", ascending=False)
+    table = table.assign(case=table.time.map(case_id), region=table.region.map(lambda k: REGION_NAMES[k]),
+                         candidate=table.track.isin(cand.track))
+    table[["case", "track", "time", "region", "j_core", "candidate"] + [c for c in table if c.startswith(("near_tc", "tc_"))]
+          ].to_csv(OUTPUT / "tc_flag.csv", index=False)
     cases = []
     for _, p in cand.iterrows():
         peak = np.datetime64(p.time, "h")
+        tc = {} if pd.isna(p.get("tc_distance_km")) else {
+            "era5_tc_name": p.tc_name, "era5_tc_sid": p.tc_sid, "era5_tc_distance_km": float(p.tc_distance_km)}
         cases.append({
-            "id": f"npac_{np.datetime_as_string(peak, unit='h').replace('T', '_')}",
+            "id": case_id(peak),
             "region": "npac",
             "start": np.datetime_as_string(peak - np.timedelta64(LEAD_H, "h"), unit="m"),
             "era5_peak_hour": float(LEAD_H),
@@ -138,12 +163,15 @@ def main() -> None:
             "era5_track": p.track,
             "era5_length_km": float(p.length), "era5_width_km": float(p.width),
             "era5_axis_lat": [float(x) for x in p.axis_y], "era5_axis_lon": [float(x) for x in p.axis_x],
+            **tc,
         })
     meta = {"source": "era5_candidates/select_candidates.py", "days": SCREEN_H // 24,
             "era5_peak": "track maximum of half-max core mean |IVT| (kg m-1 s-1), IPART centroid at that time",
             "region_bounds_deg_e": cand.attrs["region_bounds"], "region_names": list(REGION_NAMES),
             "ipart": {**DETECT_PARAMS, "thr_half_days": THR_HALF_DAYS, "max_hausdorff_km": MAX_HAUSDORFF_KM},
-            "north_pacific_extent": list(NORTH_PACIFIC_EXTENT), "cases": cases}
+            "north_pacific_extent": list(NORTH_PACIFIC_EXTENT),
+            "tc_rule": {"source": "IBTrACS v04r01 WP and EP", "near_deg": NEAR_DEG, "half_window_h": HALF_WINDOW_H},
+            "cases": cases}
     (OUTPUT / "ar_cases.json").write_text(json.dumps(meta, indent=1))
     print(f"-> {OUTPUT / 'ar_cases.json'}; peak IVT range {cand.j_core.min():.0f}-{cand.j_core.max():.0f}")
 

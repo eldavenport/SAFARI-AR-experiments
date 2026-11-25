@@ -1,4 +1,4 @@
-"""Supporting figure S7 (stage 3, 2026-11-20): outcome of the JCM screen of the 70 ERA5 candidates; README.md here.
+"""Supporting figure S7 (stage 3, 2026-11-20): outcome of the JCM screen of the ERA5 candidates; README.md here.
 
 Reads output/jcm_screen/screen_summary.csv and cases.json (screen/collect_screen.py) and the candidates'
 ar_cases.json. Writes S7_jcm_screen (PNG + PDF).

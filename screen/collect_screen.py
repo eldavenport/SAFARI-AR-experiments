@@ -1,10 +1,12 @@
-"""Stage 3: collect the 70 JCM screens and choose the suite's cases (plan and user decisions of 2026-11-20).
+"""Stage 3: collect the JCM screens of the ERA5 candidates and choose the suite's cases (plan and user decisions of 2026-11-20).
 
 Valid screens (select_screen.py: a target AR peaking at accepted hours) are taken N_CASES in all, split equally over
 the ERA5 regions that stratified the candidates (remainder to the western ones, as select_candidates.py), in the
 candidates' order within each region (strongest ERA5 AR first).
 
-Writes OUTPUT/cases.json (the chosen cases with their ERA5 and JCM fields) and OUTPUT/screen_summary.csv (all 70).
+Writes OUTPUT/cases.json (the chosen cases with their ERA5 and JCM fields) and OUTPUT/screen_summary.csv (every candidate).
+The candidates carry no cyclone-flagged ERA5 AR (era5_candidates/tc_flag.py); a JCM target that is not the ERA5 AR
+(``jcm_matched_era5`` false) is kept and flagged, not rejected (user, 2026-11-24).
 """
 from __future__ import annotations
 

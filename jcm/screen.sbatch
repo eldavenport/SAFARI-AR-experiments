@@ -2,7 +2,7 @@
 # Stage 3 screen: screen_forecast.py, one ERA5 candidate per array task (task i = case i of
 # ../output/era5_candidates/ar_cases.json), into ../output/jcm_screen/<case>/screen_ivt.npz.
 #
-#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=0-69%4 screen.sbatch
+#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j,...>%4 screen.sbatch
 #
 # GPU: the full RTX PRO 6000, the GPU type of the stage-4 adjoint runs, so those repeat this trajectory (the H200 2g
 # slice repeats the RTX's, the 3g slice does not beyond 1 day: COMPUTE_REFERENCE.md section 2). gpu-normal caps a user

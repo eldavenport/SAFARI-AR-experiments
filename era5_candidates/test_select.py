@@ -70,3 +70,15 @@ def test_growth_explains_centroid_step():
     _, pool = choose(pd.DataFrame(rows), n=1)
     assert bool(pool.iloc[0].coherent)
     assert pool.iloc[0].max_step_km == pytest.approx(1300, rel=0.01)
+
+
+def test_track_near_a_cyclone_is_rejected_and_replaced_by_the_next_strongest():
+    rows = [rec("s", "2015-10-10T00", 990, 30, 150), rec("t", "2015-10-20T00", 900, 30, 150)]
+    storms = pd.DataFrame(dict(sid=["A", "A"], name=["ALPHA", "ALPHA"], nature=["TS", "TS"], wind_kt=[80.0, 80.0],
+                               max_wind_kt=[90.0, 90.0], lat=[27.0, 27.0], lon=[150.0, 150.0],
+                               time=pd.to_datetime(["2015-10-10T06", "2015-10-20T18"])))   # 6 h and 18 h from the peaks
+    out, pool = choose(pd.DataFrame(rows), n=3, storms=storms)   # one per region; both tracks share one
+    assert dict(zip(pool.track, pool.near_tc)) == {"s": True, "t": False}
+    assert list(out.track) == ["t"]
+    assert pool.set_index("track").tc_distance_km["s"] == pytest.approx(np.deg2rad(3.0) * 6371.0, rel=1e-3)
+    assert list(choose(pd.DataFrame(rows), n=3)[0].track) == ["s"]             # no best tracks: nothing flagged

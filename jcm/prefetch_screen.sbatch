@@ -1,11 +1,11 @@
 #!/bin/bash
 # Stage 3 inputs: ERA5 SST and the GLORYS initial ocean state at 00 UTC of each ERA5 candidate's start date
-# (prefetch_02_t255_data.py, the steps forecast_compare_prefetch.sbatch runs for lead144). Task i = case i of
+# (prefetch_02_t255_data.py, the steps SAFARI-DA's forecast_compare_prefetch.sbatch runs for lead144). Task i = case i of
 # ../output/era5_candidates/ar_cases.json. The ERA5 initial atmosphere is read by the GPU job itself (as lead144).
 #
-#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=0-69%6 prefetch_screen.sbatch
+#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j,...>%6 prefetch_screen.sbatch
 #
-# Resources as forecast_compare_prefetch.sbatch: 32G (two 1/12-degree daily means per variable), 4 CPUs; its lead144
+# Resources as SAFARI-DA's forecast_compare_prefetch.sbatch: 32G (two 1/12-degree daily means per variable), 4 CPUs; its lead144
 # tasks took 2-8 min (job 35797293), so 1 h.
 #SBATCH --job-name=ar-screen-prefetch
 #SBATCH --account=ucb-general
