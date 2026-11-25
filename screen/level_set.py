@@ -1,15 +1,16 @@
 """The level-set core of the cost ivt_ar_excess on the screens (user, 2026-11-24/25): is the region of
-|IVT| >= half the target AR's peak maximum a usable, AR-following cost region?
+|IVT| >= half the target AR's largest |IVT| a usable, AR-following cost region?
 
-For each chosen case, from the screen's 6-hourly |IVT| (screen_ivt.npz) and the target's frozen straightened-core
-weights (weights.npz; their footprint at the peak is the seed), with the cost's own functions (ar_tools.cost; the
-adjoint run does the same on hourly fields, jcm/ar_core_cost.py):
-- M0 = the largest |IVT| in the seed at the peak, c = HALF_MAX x M0, the core = the connected region of {|IVT| >= c}
-  holding that maximum; its area A0, core mean J1 and excess J = J1 - c; the share of it inside the seed footprint;
+For each chosen case, from the screen's 6-hourly |IVT| (screen_ivt.npz) and the target's threshold c, peak hour and
+core at the peak by the one peak definition (peak.npz, screen/select_screen.py; user, 2026-11-25), with the cost's
+own functions (ar_tools.cost; the adjoint run does the same on hourly fields, jcm/ar_core_cost.py):
+- at the peak: the core's area A0, core mean J1 and excess J = J1 - c; the share of it inside the footprint of the
+  straightened IPART core (weights.npz; NaN if that has no record at the peak);
 - at each other 6-h time of the peak +/- HALF_WINDOW_H: the region of {|IVT| >= c} sharing the most area with the
   core 6 h nearer the peak (followed outwards), its excess relative to the peak's (``excess_ratio``, 0 if the AR has
   left {|IVT| >= c}), its area ratio, and the share of the peak core's area it still covers (``overlap``).
-``best_rel_hour``: the 6-h time of largest excess (0 = IPART's peak).
+``best_rel_hour``: the 6-h time of largest followed excess (0 = the peak; other values mean the level set followed
+beyond the target's IPART records, or onto a merged region, exceeds the peak found on the records).
 
     python level_set.py        # supporting_info/figures_s10.sbatch; writes OUTPUT/level_set.csv
 """
@@ -21,7 +22,7 @@ import pathlib
 import numpy as np
 import pandas as pd
 
-from ar_tools.cost import HALF_MAX, core_integrals, gaussian_cell_area, level_set_core
+from ar_tools.cost import core_integrals, gaussian_cell_area, level_set_core
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output" / "jcm_screen"
@@ -29,41 +30,39 @@ RECORD_H = 6.0          # the screens' time step (jcm/screen_forecast.py: SCREEN
 HALF_WINDOW_H = 12.0    # the screens' window about the peak (era5_candidates/select_candidates.py: HALF_WINDOW_H)
 
 
-def follow(fields: dict[float, np.ndarray], seed: np.ndarray, area: np.ndarray) -> tuple[float, dict[float, np.ndarray]]:
-    """(c, {relative hour: core}) from |IVT| (lat, lon) by relative hour (0 = the peak): the peak core holds the
-    largest |IVT| in ``seed``; the others follow outwards by largest shared area (empty once the AR has left)."""
-    f = fields[0.0]
-    at = np.unravel_index(np.argmax(np.where(seed, f, -np.inf)), f.shape)
-    c = HALF_MAX * float(f[at])
-    start = np.zeros(f.shape, bool)
-    start[at] = True
-    cores = {0.0: level_set_core(f >= c, start, area)}
+def follow(fields: dict[float, np.ndarray], core: np.ndarray, c: float, area: np.ndarray) -> dict[float, np.ndarray]:
+    """{relative hour: core} from |IVT| (lat, lon) by relative hour (0 = the peak, whose core is ``core``): the
+    others are the regions of {|IVT| >= c} followed outwards by largest shared area (empty once the AR has left)."""
+    cores = {0.0: core}
     for sign in (-1.0, 1.0):
         h = sign * RECORD_H
         while h in fields:
             cores[h] = level_set_core(fields[h] >= c, cores[h - sign * RECORD_H], area)
             h += sign * RECORD_H
-    return c, cores
+    return cores
 
 
 def case_rows(case: dict, output: pathlib.Path = OUTPUT) -> list[dict]:
     d = output / case["id"]
-    w, z = np.load(d / "weights.npz"), np.load(d / "screen_ivt.npz")
-    peak = float(w["peak_hour"])
+    w, z, p = np.load(d / "weights.npz"), np.load(d / "screen_ivt.npz"), np.load(d / "peak.npz")
+    peak, c = float(p["peak_hour"]), float(p["threshold"])
     area = gaussian_cell_area(z["lon"].size, z["lat"].size)[:, None] * np.ones((1, z["lon"].size))
     hours = [h for h in peak + RECORD_H * np.arange(-HALF_WINDOW_H / RECORD_H, HALF_WINDOW_H / RECORD_H + 1)
              if h in z["hours"]]
     fields = {h - peak: np.hypot(*(z[k][int(np.flatnonzero(z["hours"] == h)[0])].astype(float)
                                    for k in ("ivt_u", "ivt_v"))) for h in hours}
-    seed = w["weights"][int(np.flatnonzero(w["hours"] == peak)[0])] > 0
-    c, cores = follow(fields, seed, area)
+    at_peak = np.flatnonzero(w["hours"] == peak)
+    seed = w["weights"][int(at_peak[0])] > 0 if at_peak.size else None
+    cores = follow(fields, p["core"], c, area)
     excess0, a0, mean0 = core_integrals(fields[0.0], cores[0.0], c, area)
     rows = []
     for rel in sorted(fields):
         excess, a, mean = core_integrals(fields[rel], cores[rel], c, area)
         rows.append(dict(case=case["id"], region=case["era5_region"], matched_era5=bool(case["jcm_matched_era5"]),
-                         rel_hour=rel, threshold=c, base_area_km2=a0, seed_area_km2=float(area[seed].sum()),
-                         inside_seed=float(area[cores[0.0] & seed].sum() / a0), core_mean=mean,
+                         rel_hour=rel, threshold=c, base_area_km2=a0,
+                         seed_area_km2=float(area[seed].sum()) if seed is not None else np.nan,
+                         inside_seed=float(area[cores[0.0] & seed].sum() / a0) if seed is not None else np.nan,
+                         core_mean=mean,
                          excess=excess / a0, excess_ratio=excess / excess0, area_ratio=a / a0,
                          overlap=float(area[cores[rel] & cores[0.0]].sum() / a0)))
     best = max(rows, key=lambda r: r["excess"])["rel_hour"]

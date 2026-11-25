@@ -58,9 +58,12 @@ def main() -> None:
     chosen = choose(summary)
     by_id = {c["id"]: c for c in cands}
     cases = [{**by_id[r.case], **{f"jcm_{k}": r[k] for k in ("peak_hour", "peak_time", "peak_lat", "peak_lon",
-                                                                "peak_j_core", "matched_era5", "mid_lon_window",
-                                                                "hours_since_genesis")},
-              "jcm_region": r.jcm_region, "weights": str((OUTPUT / r.case / "weights.npz").relative_to(ROOT))}
+                                                                "peak_j", "peak_threshold", "peak_core_area_km2",
+                                                                "peak_object_max", "peak_core_inside_mask",
+                                                                "peak_at_track_end", "matched_era5",
+                                                                "mid_lon_window", "hours_since_genesis")},
+              "jcm_region": r.jcm_region, "weights": str((OUTPUT / r.case / "weights.npz").relative_to(ROOT)),
+              "peak": str((OUTPUT / r.case / "peak.npz").relative_to(ROOT))}
              for _, r in chosen.iterrows()]
     (OUTPUT / "cases.json").write_text(json.dumps(
         {"source": "screen/collect_screen.py", "n_cases": len(cases), "regions": list(REGIONS), "cases": cases},

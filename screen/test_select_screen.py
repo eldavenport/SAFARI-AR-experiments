@@ -49,6 +49,17 @@ def test_matched_target_and_frozen_weights(tmp_path):
         # frozen weights reproduce the core mean at each window time
         np.testing.assert_allclose((w["weights"][k] * ivt[i]).sum(), w["j_core"][k], rtol=1e-10)
     assert set(w["hours"]) <= set(np.arange(s["peak_hour"] - 12, s["peak_hour"] + 12.1, 6))
+    # the one peak definition: c = half the track's largest |IVT|, the peak at the largest excess integral, the core
+    # the region above c there, the strength the integral per unit core area
+    p = np.load(root / "case" / "peak.npz")
+    rec = pd.read_pickle(root / "case" / "records.pkl")
+    tr = rec[rec.track == s["target_track"]]
+    assert p["threshold"] == pytest.approx(0.5 * tr.object_max.max())
+    assert p["peak_hour"] == s["peak_hour"] == tr.hour[tr.excess.idxmax()]
+    i = int(np.flatnonzero(z["hours"] == p["peak_hour"])[0])
+    assert p["core"].any() and (ivt[i][p["core"]] >= p["threshold"]).all()
+    assert s["peak_j"] == pytest.approx(float(p["excess"] / p["core_area_km2"]))
+    assert 0 < s["peak_j"] < p["threshold"] and s["peak_core_inside_mask"] > 0.9
 
 
 def test_unmatched_ar_still_valid(tmp_path):

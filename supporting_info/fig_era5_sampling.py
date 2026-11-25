@@ -63,10 +63,10 @@ def map_axes(fig, pos):
 
 
 def s1_intensity(pool: pd.DataFrame) -> None:
-    """Core-mean IVT by peak-centroid longitude band, and monthly counts per band."""
+    """Strength J (excess per unit core area at the peak) by peak-centroid longitude band, and monthly counts per band."""
     band = pd.cut(pool.centroid_x, BAND_EDGES, include_lowest=True, labels=False)
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.6), gridspec_kw={"width_ratios": [1.2, 1]})
-    data = [pool.j_core[band == k].to_numpy() for k in range(len(BAND_EDGES) - 1)]
+    data = [pool.j_excess[band == k].to_numpy() for k in range(len(BAND_EDGES) - 1)]
     bp = a.boxplot(data, whis=(10, 90), widths=0.5, showfliers=False, patch_artist=True,
                    medianprops={"color": INK, "linewidth": 1.5})
     for box in bp["boxes"]:
@@ -75,7 +75,7 @@ def s1_intensity(pool: pd.DataFrame) -> None:
         for line in bp[part]:
             line.set(color=BLUES[2], linewidth=0.8)
     a.set_xticks(range(1, len(data) + 1), band_labels(BAND_EDGES), rotation=20)
-    a.set_ylabel("peak core-mean |IVT| (kg m$^{-1}$ s$^{-1}$)")
+    a.set_ylabel("strength $J$: peak excess per unit core area (kg m$^{-1}$ s$^{-1}$)")
     a.set_title("(a) Intensity by peak-centroid longitude\n(box 25–75 %, whiskers 10–90 %)", loc="left", color=INK)
     a.yaxis.grid(True, color=GRID, linewidth=0.5)
     for k, d in enumerate(data):

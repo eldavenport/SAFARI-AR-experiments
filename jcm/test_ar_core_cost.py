@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ar_core_cost import (WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights,
+from ar_core_cost import (WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_peak,
                           window_steps)
 
 
@@ -19,6 +19,10 @@ def test_model_weights_reorders_to_model_grid(tmp_path):
     assert np.allclose((W[1] * ivt).sum(), (w[1] * ivt[:, ::-1].T).sum())
     with pytest.raises(ValueError):
         model_weights(tmp_path / "weights.npz", lon, alat + 1.0)
+    core = rng.random((lat.size, lon.size)) > 0.5
+    np.savez(tmp_path / "peak.npz", core=core, threshold=500.0, peak_hour=144.0, lat=lat, lon=lon)
+    c, peak_hour, seed = screen_peak(tmp_path / "peak.npz", lon, alat)
+    assert (c, peak_hour) == (500.0, 144.0) and np.array_equal(seed, core[::-1].T)
 
 
 def test_window_steps_are_the_six_hours_about_the_peak():
@@ -51,8 +55,8 @@ def test_base_cores_follow_the_ar_and_the_weights_give_the_excess():
     area = cell_area(np.arange(96) * 3.75, np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(48)[0])))
     seed = np.zeros(fields.shape[1:], bool)
     seed[:6, 27:34] = True                       # the screen's core: covers the target, not the second dome
-    c, cores = base_cores(fields, 2, seed, area)
-    assert np.isclose(c, 0.5 * fields[2][seed].max())
+    c = 0.5 * fields[2][seed].max()              # the screen's threshold
+    cores = base_cores(fields, 2, seed, c, area)
     assert all(core[int(round(1 + s)) % 96, 30] and not core[50, 10] for core, s in zip(cores, (-2, -1, 0, 1, 2, 3)))
     assert cores[0][95, 30] and cores[0][0, 30]                                     # one region across the seam
     W, b, a0 = excess_weights(cores, c, area, 2)
@@ -64,11 +68,11 @@ def test_base_cores_follow_the_ar_and_the_weights_give_the_excess():
         assert np.isclose(out["excess"], direct, rtol=1e-12) and np.isclose(out["frozen"], direct, rtol=1e-12)
         assert np.isclose(out["excess"], out["area_ratio"] * (out["core_mean"] - c), rtol=1e-12)
     with pytest.raises(ValueError):
-        base_cores(fields, 2, np.zeros_like(seed), area)
+        base_cores(fields, 2, np.zeros_like(seed), c, area)
     faded = fields.copy()
     faded[5] *= 0.3                                                                 # the AR drops below c at the last step
     with pytest.raises(ValueError):
-        base_cores(faded, 2, seed, area)
+        base_cores(faded, 2, seed, c, area)
 
 
 def test_following_keeps_a_displaced_ar_and_separates_intensity_from_extent():
@@ -76,7 +80,8 @@ def test_following_keeps_a_displaced_ar_and_separates_intensity_from_extent():
     area = cell_area(np.arange(96) * 3.75, np.rad2deg(np.arcsin(np.polynomial.legendre.leggauss(48)[0])))
     seed = np.zeros(fields.shape[1:], bool)
     seed[:6, 27:34] = True
-    c, cores = base_cores(fields, 2, seed, area)
+    c = 0.5 * fields[2][seed].max()
+    cores = base_cores(fields, 2, seed, c, area)
     _, _, a0 = excess_weights(cores, c, area, 2)
     base = following(fields[2], cores[2], c, area, a0)
     # the same AR two cells further east at the peak step: the following cost is unchanged up to the Gaussian grid's

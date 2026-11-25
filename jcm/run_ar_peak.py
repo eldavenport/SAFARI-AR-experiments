@@ -75,7 +75,8 @@ from ar_landfall import (  # noqa: E402
     peak_window_weights, region_of, window_peak,
 )
 from ar_core_cost import (  # noqa: E402
-    WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_case, window_steps,
+    WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_case, screen_peak,
+    window_steps,
 )
 from rank_ar_peaks_era5 import BANDS, PEAK_ACCEPT_H, PEAK_SEARCH_H  # noqa: E402
 from t255_common import (  # noqa: E402
@@ -128,13 +129,15 @@ def main() -> None:
     np_region = np.ix_(in_np_lon, in_np_lat)
     to_nodal = model.coords.horizontal.to_nodal
     if screen is not None:
-        # ar_core: the screen's frozen straightened-core weights on the model grid (trajectory check; seed of the
-        # level-set core), the steps ending at the screen's times, and the cost's hourly steps about the peak with
-        # each step's row in the window (ar_core_cost.py)
-        screen_w, screen_hours, screen_j = model_weights(
-            pathlib.Path(__file__).resolve().parents[1] / screen["weights"], np.asarray(alon), np.asarray(alat))
+        # ar_core: the screen's frozen straightened-core weights on the model grid (trajectory check) and the
+        # steps ending at the screen's times; the screen's threshold, peak hour and core at the peak (the one peak
+        # definition, screen/select_screen.py); the cost's hourly steps about the peak with each step's row in the
+        # window (ar_core_cost.py)
+        root = pathlib.Path(__file__).resolve().parents[1]
+        screen_w, screen_hours, screen_j = model_weights(root / screen["weights"], np.asarray(alon), np.asarray(alat))
         screen_step = {int(round(h / COUPLING_HOURS)) - 1: i for i, h in enumerate(screen_hours)}
-        core_time_weights, core_row = window_steps(float(screen["jcm_peak_hour"]), N_STEPS, COUPLING_HOURS)
+        threshold, peak_h, screen_seed = screen_peak(root / screen["peak"], np.asarray(alon), np.asarray(alat))
+        core_time_weights, core_row = window_steps(peak_h, N_STEPS, COUPLING_HOURS)
         area = cell_area(np.asarray(alon), np.asarray(alat))
 
     @jax.jit
@@ -240,23 +243,25 @@ def main() -> None:
         if mismatch > SCREEN_RTOL:
             raise ValueError(f"the forecast is not the screen's trajectory ({mismatch:.2e} > {SCREEN_RTOL:.2e}): run "
                              "on the screen's GPU type with screen_forecast.py's forward_step")
-        peak_h = float(screen["jcm_peak_hour"])
         peak = dict(peak_found=True, peak_hour=peak_h, peak_lat=screen["jcm_peak_lat"],
-                    peak_lon=screen["jcm_peak_lon"], peak_ivt=screen["jcm_peak_j_core"], region=screen["jcm_region"],
+                    peak_lon=screen["jcm_peak_lon"], peak_ivt=screen["jcm_peak_j"], region=screen["jcm_region"],
                     matched_era5=screen["jcm_matched_era5"], screen_rel_difference=mismatch, cost_window_h=WINDOW_H)
         # the level-set cores of the cost's steps (ar_core_cost.base_cores), seeded by the screen's core at the peak
         window_ivt = np.stack(window_ivt)
         peak_row = int(core_row[int(round(peak_h / COUPLING_HOURS)) - 1])
-        threshold, cores = base_cores(window_ivt, peak_row, screen_w[int(np.flatnonzero(screen_hours == peak_h)[0])] > 0,
-                                      area)
+        cores = base_cores(window_ivt, peak_row, screen_seed, threshold, area)
         core_w, core_offset, base_area = excess_weights(cores, threshold, area, peak_row)
         core_base = [following(f_k, core_k, threshold, area, base_area) for f_k, core_k in zip(window_ivt, cores)]
+        # this run's cost term at the peak step against the screen's strength J: equal on the screen's trajectory
+        # (float32 rounding of the screen's saved |IVT| can move single cells across c)
         peak.update(excess_threshold=threshold, excess_base_area_km2=base_area,
-                    excess_core_mean=core_base[peak_row]["core_mean"])
+                    excess_core_mean=core_base[peak_row]["core_mean"],
+                    excess_peak_step_vs_screen=core_base[peak_row]["excess"] / screen["jcm_peak_j"] - 1.0)
         print(f"{CASE}: level-set core |IVT| >= {threshold:.0f} kg m-1 s-1, {base_area / 1e6:.2f}e6 km2 at the peak; "
               f"area ratio {[round(b['area_ratio'], 2) for b in core_base]}, core mean "
               f"{[round(b['core_mean']) for b in core_base]} over the window", flush=True)
-        print(f"{CASE}: JCM target AR peak {peak['peak_ivt']:.0f} kg m-1 s-1 (core mean) at hour {peak_h:.0f}, "
+        print(f"{CASE}: JCM target AR peak {peak['peak_ivt']:.0f} kg m-1 s-1 (excess per unit core area; peak step vs screen "
+              f"{peak['excess_peak_step_vs_screen']:+.1e}) at hour {peak_h:.0f}, "
               f"{peak['peak_lat']:.2f}N {peak['peak_lon']:.2f}E ({peak['region']}); ERA5 peak {config['ERA5_PEAK']}",
               flush=True)
     found = None if screen is not None else window_peak(coast_ivt, rel_h, PEAK_SEARCH_H, PEAK_ACCEPT_H)

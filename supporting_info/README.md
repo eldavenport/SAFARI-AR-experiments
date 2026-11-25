@@ -269,10 +269,11 @@ a merged region). Agreed: a measure of |IVT| over the AR's strongest part at the
 content, it is the detection cadence, and it does not rest on a single model step.
 
 ### The cost region and functional: level-set core excess (user 2026-11-24/25)
-**Definition.** f = |IVT|. M0 = the largest f inside the target AR's IPART core at the base run's peak;
-c = HALF_MAX x M0 = M0 / 2 (the half-maximum of the 2026-11-20 decision, now one value per case), fixed from the base
-run. The core Omega(t) is the 4-connected region of {f >= c} that holds the AR maximum, re-evaluated at every hourly
-step of the 6 h about the base peak and in every run. A0 = area of the base core at the peak.
+**Definition.** f = |IVT|. M0 = the largest f of the target AR over its track in the base run (the one peak
+definition below; until 2026-11-25 the largest f at IPART's peak time); c = HALF_MAX x M0 = M0 / 2 (the half-maximum
+of the 2026-11-20 decision, now one value per case), fixed from the base run. The core Omega(t) is the 4-connected
+region of {f >= c} that holds the AR maximum, re-evaluated at every hourly step of the 6 h about the base peak and in
+every run. A0 = area of the base core at the peak.
 
     J = (1 / (A0 T)) int_T int_Omega(t) (f - c) dA dt        [kg m-1 s-1]
 
@@ -350,8 +351,43 @@ Used for: **accepting the level-set core** (user 2026-11-24/25). Findings, 50 ca
   -6 / -12 h, so IPART's peak is late in this AR's life; the adjoint run stops with an error if the core is lost
   within its hourly +/- 3 h).
 
-**Open.** Whether the base peak time stays IPART's (the track's largest core mean; 11 of the 50 targets are first
-detected at their "peak", S8) or becomes the 6-hourly time of largest J within the screen's window.
+S10 as committed (67af1c6) used IPART's peak time and the threshold from that time. It is what showed that IPART's
+peak is not the cost's peak, and it is superseded by the definition below (`screen/level_set.py` now reads the
+screen's own threshold, peak and core; rerun pending).
+
+### One peak definition for ERA5 and JCM (user 2026-11-25)
+**Decision** (user: "if the cost doesn't need to depend on IPART the way we have designed it, then i don't want it
+to"; "one definition of the peak and its time"; ranking number J(t*) confirmed). IPART only identifies objects (and
+gives axes for the analysis after the experiments). For a tracked object, in ERA5 and in JCM alike
+(`ar_tools.cost.excess_peak`):
+- Threshold: c = HALF_MAX x the object's largest f over all records of its track.
+- Core at a record time: the region of {f >= c} holding the object's maximum at that time (none if that maximum is
+  below c).
+- Peak time t*: the record time of the largest excess integral E(t) = int_Omega(t) (f - c) dA, i.e. the time at which
+  the cost is largest.
+- Strength: J(t*) = E(t*) / A(t*), the cost's value at the peak [kg m-1 s-1].
+
+**Where it is used.** ERA5: a track's peak time (hence the forecast start, peak - 144 h, the case id, the region and
+the axis of the cyclone rule) and the strongest-first ranking (`era5_candidates/sweep_season.py`,
+`select_candidates.py`). JCM screen: each track's peak, the target when no track matches the ERA5 AR (strongest by
+J), validity (t* at 123-168 h), and the cost's threshold, peak hour and peak core passed to the adjoint run
+(`screen/select_screen.py`: peak.npz; `jcm/ar_core_cost.py`).
+
+**Why this form.**
+- c comes from the intensity maximum and t* from the excess, so neither depends on the other: taking c from the
+  peak time's own maximum would make the peak time depend on c and c on the peak time.
+- J(t*) ranks ARs by the quantity whose sensitivity is computed, in IVT units. The integral E would favour large ARs
+  and the single-cell maximum compact, spiky ones (a higher maximum raises c, which lowers J).
+- The search is over the track's records. IPART tracks have no time gaps (checked on the ERA5 season tables and a
+  JCM screen), so no following through missing records is needed, and the peak time always has a record and an axis
+  (for the cyclone rule and for straightening). A peak at the first or last record of a track is flagged
+  (`peak_at_track_end`), not moved: outside its records the object is not identified.
+- The maximum is taken inside the object's mask; the core may extend beyond the mask (`peak_core_inside_mask`).
+
+**Consequences.** Stage 1 (candidates) and stage 3 (targets, validity, the 50 cases) are redone; a screen forecast is
+reused when the candidate's peak time, hence its start, is unchanged. Earlier numbers in this file (S1-S9, the 108
+candidates and 50 cases of 2026-11-24) are from the previous definition (peak = largest straightened core mean)
+until their sections are updated.
 
 ### Sea-level pressure in the JCM runs, for cyclone identification later (user 2026-11-25)
 The cyclone rule vets the observed event only. The stage-4 forward runs save 6-hourly global surface pressure and

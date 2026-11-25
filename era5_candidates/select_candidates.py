@@ -1,6 +1,9 @@
 """Stage 1b: pick the ERA5 candidate ARs from the season sweeps (rules agreed with the user 2026-11-20).
 
-- A track's peak is its record with the largest half-max core mean |IVT| (j_core), the quantity the JCM cost uses.
+- One peak definition for ERA5 and JCM (user 2026-11-25; ar_tools.cost.excess_peak, computed in sweep_season.py;
+  supporting_info/README.md): c = half the object's largest |IVT| over its track; a track's peak is its record with
+  the largest excess integral of (|IVT| - c) over the level-set core; its strength is J = that integral per unit core
+  area (j_excess), the JCM cost's value at the peak. IPART only identifies the object.
 - Eligible: peak centroid in NORTH_PACIFIC_EXTENT, peak in an October-March season within [FIRST_PEAK, LAST_PEAK],
   and the peak record non-relaxed (IPART length >= 2000 km), so every case is a clear AR.
 - Coherent tracks only (user 2026-11-20, rule A): every 6-h centroid displacement along the track must be at most
@@ -53,14 +56,15 @@ def axis_midpoint(axis_lat: np.ndarray, axis_lon: np.ndarray) -> tuple[float, fl
 def load_records() -> pd.DataFrame:
     rec = pd.concat([pd.read_pickle(p) for p in sorted(OUTPUT.glob("season_*.pkl"))], ignore_index=True)
     rec["time"] = pd.to_datetime(rec["time"])
-    return rec[np.isfinite(rec.j_core)].reset_index(drop=True)
+    return rec
 
 
 def pool(rec: pd.DataFrame) -> pd.DataFrame:
     """One row per eligible track: its peak record plus motion diagnostics and the region."""
     rec = rec.copy()
+    rec["j_excess"] = rec.excess / rec.core_area_km2          # NaN where the object is below c (no core)
     rec["mid_lat"], rec["mid_lon"] = zip(*[axis_midpoint(a, b) for a, b in zip(rec.axis_y, rec.axis_x)])
-    peaks = rec.loc[rec.groupby("track").j_core.idxmax()].set_index("track")
+    peaks = rec.loc[rec.groupby("track").excess.idxmax()].set_index("track")
     west, east, south, north = NORTH_PACIFIC_EXTENT
     peaks = peaks[peaks.centroid_x.between(west, east) & peaks.centroid_y.between(south, north)
                   & peaks.time.dt.month.isin(COLD_MONTHS)
@@ -111,7 +115,7 @@ def choose(rec: pd.DataFrame, n: int = N_CANDIDATES, storms: pd.DataFrame | None
     quota = [n // N_REGIONS + (k < n % N_REGIONS) for k in range(N_REGIONS)]
     by_time = rec.set_index(["track", "time"]).sort_index()
     chosen, skipped = [], 0
-    for _, p in eligible[eligible.coherent & ~eligible.near_tc].sort_values("j_core", ascending=False).iterrows():
+    for _, p in eligible[eligible.coherent & ~eligible.near_tc].sort_values("j_excess", ascending=False).iterrows():
         if quota[p.region] == 0:
             continue
         same = False
@@ -126,7 +130,7 @@ def choose(rec: pd.DataFrame, n: int = N_CANDIDATES, storms: pd.DataFrame | None
             continue
         chosen.append(p)
         quota[p.region] -= 1
-    out = pd.DataFrame(chosen, columns=eligible.columns).sort_values(["region", "j_core"], ascending=[True, False])
+    out = pd.DataFrame(chosen, columns=eligible.columns).sort_values(["region", "j_excess"], ascending=[True, False])
     print(f"{rec.track.nunique()} NH tracks, {len(eligible)} eligible, {int(eligible.coherent.sum())} coherent, "
           f"{int((eligible.coherent & eligible.near_tc).sum())} of them near a cyclone; region bounds "
           f"{eligible.attrs['region_bounds']} deg E; chose {len(out)} ({out.region.value_counts().sort_index().tolist()}"
@@ -139,10 +143,10 @@ def main() -> None:
     cand, eligible = choose(load_records(), storms=load_tracks())
     cand.to_pickle(OUTPUT / "candidates.pkl")
     eligible.to_pickle(OUTPUT / "pool.pkl")
-    table = eligible[eligible.coherent].sort_values("j_core", ascending=False)
+    table = eligible[eligible.coherent].sort_values("j_excess", ascending=False)
     table = table.assign(case=table.time.map(case_id), region=table.region.map(lambda k: REGION_NAMES[k]),
                          candidate=table.track.isin(cand.track))
-    table[["case", "track", "time", "region", "j_core", "candidate"] + [c for c in table if c.startswith(("near_tc", "tc_"))]
+    table[["case", "track", "time", "region", "j_excess", "candidate"] + [c for c in table if c.startswith(("near_tc", "tc_"))]
           ].to_csv(OUTPUT / "tc_flag.csv", index=False)
     cases = []
     for _, p in cand.iterrows():
@@ -155,7 +159,8 @@ def main() -> None:
             "start": np.datetime_as_string(peak - np.timedelta64(LEAD_H, "h"), unit="m"),
             "era5_peak_hour": float(LEAD_H),
             "era5_peak_lat": float(p.centroid_y), "era5_peak_lon": float(p.centroid_x),
-            "era5_peak_ivt": float(p.j_core),
+            "era5_peak_ivt": float(p.j_excess), "era5_threshold": float(p.threshold),
+            "era5_core_area_km2": float(p.core_area_km2), "era5_object_max": float(p.object_max),
             "era5_region": REGION_NAMES[p.region], "era5_mid_lon_window": float(p.mid_lon_window),
             "era5_mid_lat_window": float(p.mid_lat_window),
             "era5_hours_since_genesis": float(p.hours_since_genesis),
@@ -166,14 +171,16 @@ def main() -> None:
             **tc,
         })
     meta = {"source": "era5_candidates/select_candidates.py", "days": SCREEN_H // 24,
-            "era5_peak": "track maximum of half-max core mean |IVT| (kg m-1 s-1), IPART centroid at that time",
+            "era5_peak": "time of the track's largest excess integral of (|IVT| - c) over the level-set core, c = half "
+                         "the track's largest |IVT|; era5_peak_ivt = that integral per unit core area (kg m-1 s-1); "
+                         "IPART centroid and axis at that time",
             "region_bounds_deg_e": cand.attrs["region_bounds"], "region_names": list(REGION_NAMES),
             "ipart": {**DETECT_PARAMS, "thr_half_days": THR_HALF_DAYS, "max_hausdorff_km": MAX_HAUSDORFF_KM},
             "north_pacific_extent": list(NORTH_PACIFIC_EXTENT),
             "tc_rule": {"source": "IBTrACS v04r01 WP and EP", "near_deg": NEAR_DEG, "half_window_h": HALF_WINDOW_H},
             "cases": cases}
     (OUTPUT / "ar_cases.json").write_text(json.dumps(meta, indent=1))
-    print(f"-> {OUTPUT / 'ar_cases.json'}; peak IVT range {cand.j_core.min():.0f}-{cand.j_core.max():.0f}")
+    print(f"-> {OUTPUT / 'ar_cases.json'}; peak IVT range {cand.j_excess.min():.0f}-{cand.j_excess.max():.0f}")
 
 
 if __name__ == "__main__":

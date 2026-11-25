@@ -1,9 +1,12 @@
 """Stage 1a: IPART on one October-March season of ERA5 (1 deg, 6-hourly); writes every Northern Hemisphere tracked AR
-record with its track id and its half-max core mean |IVT| J (ar_tools.cost.core_mean).
+record with its track id, the quantities of the one peak definition (ar_tools.cost.excess_peak; user, 2026-11-25) and,
+as a diagnostic, its straightened half-max core mean |IVT| (ar_tools.cost.core_mean).
 
     python sweep_season.py <season index>          # index into common.seasons()
 
-Output: OUTPUT/season_<first peak date>.pkl (pandas pickle: IPART record columns + track, j_core).
+Output: OUTPUT/season_<first peak date>.pkl (pandas pickle: IPART record columns + track, j_core, and per track the
+threshold c (kg m-1 s-1), per record the excess integral over the level-set core (kg m-1 s-1 km2), the core's area
+(km2) and the object's largest |IVT|).
 """
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from ar_tools.cost import core_mean
+from ar_tools.cost import core_mean, excess_peak, regular_cell_area
 from ar_tools.detect import detect, track
 from ar_tools.era5 import load
 from common import OUTPUT, PAD, seasons
@@ -31,14 +34,20 @@ def main() -> None:
     ivt = np.hypot(u.values, v.values)
     times = pd.DatetimeIndex(u.time.values)
     lat, lon = u.lat.values, u.lon.values
+    area = np.broadcast_to(regular_cell_area(lat, lon.size)[:, None], ivt.shape[1:])
     rows = []
     for k, t in enumerate(tracks):
         if not (t.centroid_y > 0).all():          # Northern Hemisphere ARs only
             continue
-        for _, r in t.iterrows():
-            i = times.get_loc(pd.Timestamp(r.time))
-            j, _, _ = core_mean(ivt[i], labels.values[i] == r.id, r.axis_y, r.axis_x, lat, lon)
-            rows.append({**r.to_dict(), "track": f"{lo.astype('datetime64[D]')}_{k}", "j_core": j})
+        index = [times.get_loc(pd.Timestamp(time)) for time in t.time]
+        masks = np.stack([labels.values[i] == ar for i, ar in zip(index, t.id)])
+        c, excess, core_area, _ = excess_peak(ivt[index], masks, area)
+        for n, (_, r) in enumerate(t.iterrows()):
+            i = index[n]
+            j, _, _ = core_mean(ivt[i], masks[n], r.axis_y, r.axis_x, lat, lon)
+            rows.append({**r.to_dict(), "track": f"{lo.astype('datetime64[D]')}_{k}", "j_core": j, "threshold": c,
+                         "excess": excess[n], "core_area_km2": core_area[n],
+                         "object_max": float(ivt[i][masks[n]].max())})
     out = pd.DataFrame(rows)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     path = OUTPUT / f"season_{lo.astype('datetime64[D]')}.pkl"

@@ -104,3 +104,17 @@
 - The JCM env has no `ar_tools`; the ar_core branches of run_ar_peak.sbatch and fpv_perturb.sbatch put
   SAFARI-AR-tools on PYTHONPATH (`ar_tools.cost` needs numpy, scipy and pandas only, all in `jcm-jem-veros`).
 - /tmp is node-local: a script in the session scratchpad cannot be run with `srun`; pass it on standard input.
+
+## One peak definition (2026-11-25)
+- A quantity computed by the detector (IPART's peak time, the straightened core mean used for ranking) stayed in the
+  pipeline after the cost stopped depending on it. When a definition changes, list every step that uses the old one
+  (start time, ranking, region, cyclone rule, target choice, validity, seed) and move them together; the user's test:
+  "would we do this if it weren't already computed?"
+- S10 with the threshold from IPART's peak time: the excess was largest at that time in only 13 of 50 targets.
+- The definition needs no following through missing records: IPART tracks have no time gaps (ERA5 season tables and a
+  JCM screen checked). The "missing window records" of S8 are times outside the track, not gaps inside it.
+- The ERA5 season tables did not keep the object masks, so a quantity that needs them (the object's maximum and
+  level-set core) means rerunning the sweep (IPART again, ~20 min per season); the contours could not replace them
+  safely.
+- Screens are matched to candidates by `era5_peak_ivt`, whose meaning changed (now J(t*)): every `screen.json` from
+  before is treated as "no screen result" until select_screen.py is rerun, which is intended.

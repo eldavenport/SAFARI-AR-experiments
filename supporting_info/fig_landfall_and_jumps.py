@@ -62,7 +62,7 @@ def track_qc(rec: pd.DataFrame, land) -> pd.DataFrame:
     for tr, g in rec.groupby("track"):
         step = gc_km(g.centroid_y.to_numpy()[:-1], g.centroid_x.to_numpy()[:-1], g.centroid_y.to_numpy()[1:],
                      g.centroid_x.to_numpy()[1:])
-        peak_t = g.time.iloc[int(np.argmax(g.j_core.to_numpy()))]
+        peak_t = g.time.iloc[int(np.argmax(g.excess.to_numpy()))]   # the one peak definition (ar_tools.cost.excess_peak)
         land_t = g.time[g.land.to_numpy()]
         out[tr] = {"max_step_km": float(step.max()) if len(step) else 0.0,
                    "landfall": bool(len(land_t)), "land_at_peak": bool(g.land[g.time == peak_t].iloc[0]),
@@ -119,8 +119,8 @@ def main() -> None:
     m["region"] = m.track.map(pool.region)
     m["track_peak"] = m.track.map(pool.time)
     m["peak_minus_coastal_h"] = (m.track_peak - m.time).dt.total_seconds() / 3600
-    m["j_peak"] = m.track.map(pool.j_core)
-    cut = {r: cand[cand.region == r].j_core.min() for r in range(3)}
+    m["j_peak"] = m.track.map(pool.j_excess)
+    cut = {r: cand[cand.region == r].j_excess.min() for r in range(3)}
     m["j_cut"] = m.region.map(cut)
     print(f"SAFARI-DA cases: {len(old)}; matched to a stored NH track {old.track.notna().sum()}; eligible "
           f"{old.eligible.sum()}; chosen {old.chosen.sum()}")

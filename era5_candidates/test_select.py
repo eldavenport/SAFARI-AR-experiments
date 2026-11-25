@@ -10,8 +10,9 @@ from select_candidates import axis_midpoint, choose  # noqa: E402
 AXIS = np.arange(-20.0, 20.1, 1.0)   # axis longitudes relative to its midpoint
 
 
-def rec(track, time, j, lat, lon, relaxed=False, length=3000.0):
-    return {"track": track, "time": pd.Timestamp(time), "j_core": j, "centroid_y": lat, "centroid_x": lon,
+def rec(track, time, j, lat, lon, relaxed=False, length=3000.0, core_area=1.0):
+    return {"track": track, "time": pd.Timestamp(time), "excess": j * core_area, "core_area_km2": core_area,
+            "threshold": 0.0, "object_max": 0.0, "centroid_y": lat, "centroid_x": lon,
             "axis_y": np.full_like(AXIS, lat), "axis_x": AXIS + lon, "is_relaxed": relaxed, "length": length}
 
 
@@ -82,3 +83,13 @@ def test_track_near_a_cyclone_is_rejected_and_replaced_by_the_next_strongest():
     assert list(out.track) == ["t"]
     assert pool.set_index("track").tc_distance_km["s"] == pytest.approx(np.deg2rad(3.0) * 6371.0, rel=1e-3)
     assert list(choose(pd.DataFrame(rows), n=3)[0].track) == ["s"]             # no best tracks: nothing flagged
+
+
+def test_peak_is_the_largest_excess_integral_and_strength_is_per_unit_core_area():
+    # 06 UTC: J = 300 on 3 area units (integral 900); 12 UTC: J = 500 on 1 (integral 500). a2 has the larger J.
+    rows = [rec("a1", "2015-01-10T06", 300, 40, 150, core_area=3.0), rec("a1", "2015-01-10T12", 500, 40, 150),
+            rec("a2", "2015-01-25T00", 400, 40, 150)]
+    out, pool = choose(pd.DataFrame(rows), n=3)
+    p = pool.set_index("track")
+    assert p.time["a1"] == pd.Timestamp("2015-01-10T06") and p.j_excess["a1"] == pytest.approx(300)
+    assert list(out.track) == ["a2"]            # one per region; both tracks share one
