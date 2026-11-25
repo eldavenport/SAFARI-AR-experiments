@@ -73,6 +73,10 @@
 - Extending `N_CANDIDATES` (70 -> 90 -> 99) kept every earlier case (greedy strongest-first with per-region quotas;
   verified, no same-AR skips), so earlier screens stay valid; the task indices shift (ar_cases.json is ordered by
   region), so submit arrays with the indices of the new cases only.
+- Case ids are the ERA5 peak time, and two ERA5 ARs can peak at the same 6-h time (found at 108 candidates,
+  2026-11-24: a west and an east track at 2017-10-26 12 UTC). They share one id, one forecast and one screen directory;
+  `collect_screen.load_screen` accepts a screen only if its `era5_peak_ivt` is the candidate's. Check for duplicate
+  ids after every extension of `N_CANDIDATES`; "extension kept every earlier case" held again for 99 -> 108.
 - The RTX screens run ~1-2 at a time under the group `QOSGrpGRES` limit (~9 min each), not the %4 requested.
 - `acompile` was fully drained ("Kill task failed") on 2026-11-21; the acompile jobs ran on `acpu` with
   `-p acpu --qos=cpu-normal` and the same resources.

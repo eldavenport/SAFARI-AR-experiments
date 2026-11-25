@@ -33,13 +33,23 @@ def choose(summary: pd.DataFrame, n: int = N_CASES) -> pd.DataFrame:
     return out
 
 
+def load_screen(cand: dict, output: pathlib.Path = OUTPUT) -> dict:
+    """The candidate's screen.json, or a "no screen result" row. Screens are stored by case id (the ERA5 peak time),
+    and two ERA5 ARs can peak at the same time: a screen made for the other one (a different ``era5_peak_ivt``) is
+    not this candidate's."""
+    f = output / cand["id"] / "screen.json"
+    if f.exists():
+        s = json.loads(f.read_text())
+        if s["era5_peak_ivt"] == cand["era5_peak_ivt"]:
+            return s
+    return dict(case=cand["id"], era5_region=cand["era5_region"], valid=False, reason="no screen result")
+
+
 def main() -> None:
     cands = json.loads(CANDIDATES.read_text())["cases"]
     rows = []
     for c in cands:
-        f = OUTPUT / c["id"] / "screen.json"
-        rows.append(json.loads(f.read_text()) if f.exists() else dict(case=c["id"], era5_region=c["era5_region"],
-                                                                      valid=False, reason="no screen result"))
+        rows.append(load_screen(c))
     summary = pd.DataFrame(rows)
     summary.to_csv(OUTPUT / "screen_summary.csv", index=False)
     print(summary.groupby("era5_region", sort=False).agg(candidates=("case", "size"), valid=("valid", "sum"),

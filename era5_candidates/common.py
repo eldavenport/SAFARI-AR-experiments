@@ -18,10 +18,11 @@ FIRST_PEAK = FIRST_START + np.timedelta64(LEAD_H, "h")
 LAST_PEAK = WB2_END - np.timedelta64(SCREEN_H - LEAD_H, "h")
 PAD = np.timedelta64(int(THR_HALF_DAYS * 24), "h")   # load THR's half-length beyond each season's peak window
 NORTH_PACIFIC_EXTENT = (140.0, 250.0, 10.0, 65.0)    # lon/lat, SAFARI-DA t255_common.py:160 (plan, 2026-11-20)
-# 33 per region. History: ~70 screened for 50 valid JCM cases (approved plan, 2026-11-20) gave 39 valid; 90 gave
+# 36 per region. History: ~70 screened for 50 valid JCM cases (approved plan, 2026-11-20) gave 39 valid; 90 gave
 # 19 / 19 / 15 (user, 2026-11-21: "screen ~20 more candidates until we have 50"); 99 filled the east quota. Since the
-# cyclone rule (2026-11-24) the 99 are drawn from the pool without cyclone-flagged tracks.
-N_CANDIDATES = 99
+# cyclone rule (2026-11-24) the candidates are drawn from the pool without cyclone-flagged tracks; that list of 99 gave
+# 17 / 17 / 15, so it went to 108 by the same step of 3 per region (only the 3 new east cases screened).
+N_CANDIDATES = 108
 OUTPUT = pathlib.Path(__file__).resolve().parents[1] / "output" / "era5_candidates"
 
 

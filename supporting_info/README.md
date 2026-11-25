@@ -10,9 +10,10 @@ Data: IPART on ERA5 (ARCO, 1 deg, 6-hourly) for 14 October-March seasons with pe
 half-max core-mean |IVT|. "Eligible" = the 1033 Northern Hemisphere tracks whose peak lies in 140-250E, 10-65N, in
 October-March, non-relaxed (IPART length >= 2000 km); "pool" = the 922 of them that are coherent (S6). Selection history:
 70 candidates (job 36048534) gave 39 valid JCM screens, so the list went to 90 and then 99 (user 2026-11-21); on
-2026-11-24 the 99 were redrawn from the pool without cyclone-flagged tracks (job 36289939; last section). The
+2026-11-24 the 99 were redrawn from the pool without cyclone-flagged tracks (job 36289939; last section) and extended
+to 108 to fill the east quota (job 36294437; Stage 3). The
 earlier lists are in git history (`ar_cases_n70.json`, `ar_cases_n90.json`, last in commit 7bdfd77). Figures S1-S6
-below are for the current 99 (job 36290846); S1, S3 and S6 describe the pool and did not change.
+below are for the current 108 (job 36297105); S1, S3 and S6 describe the pool and did not change.
 
 ### S1 `S1_intensity_by_longitude` (fig_era5_sampling.py) - intensity and season across the basin
 (a) Peak core-mean |IVT| of the pool by 20-deg band of peak-centroid longitude (box 25-75 %, whiskers 10-90 %).
@@ -44,13 +45,13 @@ than clean classes; later analyses should use continuous longitude and life-cycl
 in `ar_cases.json`). (Before the coherence filter of S6, 80 tracks showed spurious westward lifetime shifts below
 -50 deg; 2 remain.)
 
-### S4 `S4_candidates` (fig_era5_sampling.py) - the 99 candidates
+### S4 `S4_candidates` (fig_era5_sampling.py) - the 108 candidates
 (a) Peak-time IPART axes (lines) and window-mean axis midpoints (markers) by region. (b) Peak month by region.
 
-Outcome: 33 / 33 / 33 candidates (west / central / east), peak core-mean |IVT| 767-1290 kg m-1 s-1 (region medians
-920 / 869 / 810; weakest per region 865 / 821 / 767). October holds 34 of 99 peaks (Nov 23, Dec 18, Jan 19, Feb 5,
+Outcome: 36 / 36 / 36 candidates (west / central / east), peak core-mean |IVT| 762-1290 kg m-1 s-1 (region medians
+918 / 863 / 807; weakest per region 857 / 815 / 762). October holds 37 of 108 peaks (Nov 27, Dec 20, Jan 19, Feb 5,
 Mar 0): within each region the strongest ARs are early-season ones, less so since the cyclone rule (before it,
-October held 38 of the first 90; the west now peaks in December, 11 of 33). Accepted without season strata (user
+October held 38 of the first 90; the west now peaks in December, 12 of 36). Accepted without season strata (user
 2026-11-20 and 2026-11-24); months recorded per case.
 Note that (a) shows axes only at the peak: most candidates reach land later (S5).
 
@@ -62,8 +63,8 @@ window-mean axis midpoint of the IPART track whose contour contains that point a
 
 Used for: answering whether the candidates make landfall and why few earlier cases were chosen (user question,
 2026-11-20); no selection rule was changed. Findings:
-- 70 of the 99 candidates reach North American land during their track (west 16/33, central 23/33, east 31/33), but
-  only 12 at their peak (0 / 3 / 9). First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
+- 77 of the 108 candidates reach North American land during their track (west 17/36, central 26/36, east 34/36), but
+  only 15 at their peak (0 / 4 / 11). First land contact minus core-IVT peak, for pool tracks that reach land: west median +63 h
   (IQR 42 to 88 h; contact after the peak in 97 %), central +24 h (6 to 48 h; 76 % after), east 0 h (-18 to 14 h;
   48 % before, 9 % same step, 42 % after). Western and central ARs peak well offshore; for eastern ARs contact and
   peak coincide within a day, in either order. "Contact" is lenient (any axis or contour point on land), so an AR's
@@ -71,10 +72,11 @@ Used for: answering whether the candidates make landfall and why few earlier cas
   ARs fit the life cycle in Xu et al. (2020a) as summarised in Xu et al. (2022, Introduction): early intensification,
   then weakening [verify against Xu et al. 2020a directly].
 - 31 of the 40 SAFARI-DA cases fall inside a tracked IPART AR at their coastal peak; 28 of those tracks are eligible,
-  mostly east-region tracks whose core-IVT peak is 0-24 h before the coastal peak. 7 are candidates
-  (pnw_2022-12-18, pnw_2016-10-05, pnw_2012-10-07, pnw_2017-11-13, pnw_2015-12-13, pnw_2021-10-15, pnw_2011-11-14;
-  the last four were not in the 90-candidate list: the cut-offs fell with the extension to 99 and the cyclone rule): the others' peak core-mean IVT
-  (450-819) is below their region's cut-off (east 767, central 821, west 865). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
+  mostly east-region tracks whose core-IVT peak is 0-24 h before the coastal peak. 8 are candidates
+  (pnw_2022-12-18, pnw_2016-10-05, pnw_2012-10-07, pnw_2017-11-13, pnw_2015-12-13, pnw_2021-10-15, pnw_2011-11-14,
+  pnw_2022-10-27; the last five were not in the 90-candidate list: the cut-offs fell with the extensions and the
+  cyclone rule): the others' peak core-mean IVT
+  (450-810) is below their region's cut-off (east 762, central 815, west 857). The SAFARI-DA cases were ranked by |IVT| at single coastal grid points,
   which favours moderate ARs that hit a given coast; the new ranking is by AR-core intensity over the whole basin.
 - 9 SAFARI-DA coastal peaks lie in no tracked IPART AR at that time (the IPART mask does not cover the coastal point,
   or the record was not tracked); not investigated.
@@ -92,11 +94,13 @@ the reference AR of pnw_2022-12-18 (1301 km step while lengthening from 6649 to 
 gap, then jumps of 2500 to > 10000 km in 6 h, e.g. track 2010-10-01_461: 224E -> 16E at core IVT ~250). None of the
 SAFARI-DA cases' tracks is excluded by rule A.
 
-## Stage 3: JCM screen and case choice (2026-11-21)
+## Stage 3: JCM screen and case choice (2026-11-21, redone 2026-11-24)
 
 Data: 10-day JCM-JEM-Veros T255 forecasts from 144 h before each ERA5 peak (`jcm/screen_forecast.py`), IPART on JCM's
-6-hourly IVT and target selection (`screen/select_screen.py`): jobs 36059548-50 (candidates 0-69), 36104075-77 (the
-20 added at 90), 36109044-46 (the 3 east cases added at 99); collection job 36114998 (`screen/collect_screen.py`).
+6-hourly IVT and target selection (`screen/select_screen.py`): jobs 36059548-50, 36104075-77 and 36109044-46 (the
+candidate lists of 2026-11-21), 36290258-60 (the 22 unscreened candidates of the list without cyclone-flagged tracks)
+and 36294477-80 (3 east candidates added at 108); collection job 36294481 (`screen/collect_screen.py`). Screens are
+stored by case id, so a candidate is forecast once whichever list it first appeared in.
 
 ### S7 `S7_jcm_screen` (fig_jcm_screen.py) - which candidates give a usable JCM AR
 (a) Per ERA5 region: candidates screened, valid (an eligible JCM target AR peaking at 123-168 h), valid with the target
@@ -104,14 +108,24 @@ matched to the ERA5 AR, and chosen. (b) JCM target peak minus ERA5 peak (144 h),
 Window-mean axis midpoint of the ERA5 AR (line start) and of the JCM target (marker); x: screened, no valid target.
 
 Used for: **choosing the 50 cases and extending the candidate list** (user 2026-11-21: "screen ~20 more candidates until
-we have 50"). The first 70 gave 39 valid (13 per region); 90 gave 19 / 19 / 15; one east short of the 17 / 17 / 16
-quota (no region fills another's), so the list went to 99 and only its 3 new east cases were screened (1 valid). 54 of
-93 screened are valid; the first valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 30 of
-them matched to ERA5. Findings:
+we have 50"; user 2026-11-24: "as long as we are systematic about how we choose, you can proceed to find more
+candidates and run their forecasts"). History: the first 70 candidates gave 39 valid, 90 gave 19 / 19 / 15 and 99
+filled the 17 / 17 / 16 quota (no region fills another's). After the cyclone rule (last section) the redrawn 99 gave
+26 / 21 / 15 valid, one east short, so the list went to 108 by the same step of 3 per region and only its 3 new east
+candidates were screened (1 valid). Now: 102 of 108 candidates screened (west 33/36, central 33/36, east 36/36; the 6
+unscreened are weaker than every chosen case of their region, whose quota is full), 63 valid (26 / 21 / 16). The first
+valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 29 of them matched to ERA5 (11 / 8 /
+10). Against the 50 cases of 2026-11-21: 42 kept, the 8 cyclone-flagged ones replaced by npac_2013-11-05_00,
+2016-02-20_18, 2016-12-28_12, 2017-12-09_12 (west), 2020-12-13_00, 2022-01-13_00, 2022-01-29_18 (central) and
+2010-11-13_00 (east). Peak months of the 50: Oct 15, Nov 13, Dec 9, Jan 11, Feb 2. Findings:
+- Two ERA5 ARs can peak at the same time and so share a case id and a forecast: at 108 a west track (857 kg m-1 s-1)
+  has the peak time of the chosen east case npac_2017-10-26_12 (820). `collect_screen.load_screen` uses a screen only
+  for the ERA5 AR it was made for, so the west track counts as unscreened; it is below the west cut-off and cannot be
+  chosen. Open (user to decide): whether to allow only one candidate per peak time.
 - Matched targets peak within about +/- 12 h of the ERA5 peak; unmatched targets (another JCM AR, chosen as the
   strongest eligible one) peak later, many 6-24 h after (b), and often far from the ERA5 AR (long lines in c). For
   analyses that compare with the observed AR, use `jcm_matched_era5` in `output/jcm_screen/cases.json`.
-- Matching is least frequent in the central region (8 of 19 valid). Invalid screens are those whose JCM forecast has
+- Matching is least frequent in the central region (10 of 21 valid; west 15 of 26, east 10 of 16). Invalid screens are those whose JCM forecast has
   no coherent, non-relaxed North Pacific AR peaking in the accepted hours; which criterion failed is not recorded in
   `screen.json` (it can be recovered from `records.pkl`). The stage-0 reference AR npac_2022-12-27_00 is among them.
 
@@ -192,7 +206,8 @@ extratropical, disturbance), lies within 8 deg of great-circle arc of its peak-t
 **Result** (job 36289939). 40 of the 922 coherent pool tracks are flagged. The 99 candidates lose the 17 flagged ones
 and gain the next strongest unflagged tracks (12 west, 4 central, 1 east); the weakest candidate is now 767 instead of
 774 kg m-1 s-1. Peak months of the 99: Oct 34, Nov 23, Dec 18, Jan 19, Feb 5, Mar 0 (before: Oct 38 of the first 90).
-55 of the 99 have a storm somewhere in the two basins in their window, the nearest at 1037 km; it is recorded per case
+(The later extension to 108 added 9 unflagged tracks; 62 of the 108 have a storm in their window, none nearer
+than 1037 km.) 55 of the 99 have a storm somewhere in the two basins in their window, the nearest at 1037 km; it is recorded per case
 as `era5_tc_name`, `era5_tc_sid`, `era5_tc_distance_km` in `ar_cases.json` and `cases.json` (a label, not a filter).
 
 **Why reject.** The suite is meant to be a set that would generally be accepted as ARs, composited in AR-relative

@@ -6,7 +6,7 @@ validation (FPV) runs, analysis in straightened AR coordinates. Tools: `SAFARI-A
 
 | Stage | Directory | Content |
 |---|---|---|
-| 1 | `era5_candidates/` | IPART on ERA5 (Oct-Mar, 2010-2023), North Pacific candidates (99), strongest first within 3 longitude regions, none with an IBTrACS cyclone within 8 deg of its axis at the peak (`tc_flag.py`, `data/ibtracs/`) -> `output/era5_candidates/ar_cases.json` |
+| 1 | `era5_candidates/` | IPART on ERA5 (Oct-Mar, 2010-2023), North Pacific candidates (108), strongest first within 3 longitude regions, none with an IBTrACS cyclone within 8 deg of its axis at the peak (`tc_flag.py`, `data/ibtracs/`) -> `output/era5_candidates/ar_cases.json` |
 | 2 | `jcm/` | JCM-JEM-Veros drivers ported from SAFARI-DA 66fd8dc (`jcm/README.md`), port check on lead144 case pnw_2022-12-18 |
 | 3 | `jcm/screen_forecast.py`, `screen/` | 10-day JCM forward screen, IPART on JCM, frozen cost weights; 50 cases (17 / 17 / 16) -> `output/jcm_screen/cases.json` |
 | 3b | `screen/diagnose_detection.py`, `window_gaps.py`, `tempest_compare.py` | diagnostics behind the 2026-11-24 decisions: where IPART loses a target, window gaps, TempestExtremes as a second detector |
