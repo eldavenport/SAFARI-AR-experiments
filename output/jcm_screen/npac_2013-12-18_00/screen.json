@@ -1,0 +1,12 @@
+{
+ "case": "npac_2013-12-18_00",
+ "era5_region": "west",
+ "era5_peak_ivt": 333.05174431462484,
+ "n_nh_tracks": 12,
+ "valid": false,
+ "n_eligible": 0,
+ "matched_track": null,
+ "match_distance_km": 7215.02755368293,
+ "matched_track_eligible": false,
+ "reason": "no eligible North Pacific AR peaking at hours 123-168"
+}

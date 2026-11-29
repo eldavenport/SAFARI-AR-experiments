@@ -118,3 +118,13 @@
   safely.
 - Screens are matched to candidates by `era5_peak_ivt`, whose meaning changed (now J(t*)): every `screen.json` from
   before is treated as "no screen result" until select_screen.py is rerun, which is intended.
+
+## Forecast-clock oscillation of JCM |IVT| (2026-11-28, open)
+- Screens under the one peak definition (jobs 36561697-36561700): 70 of 108 valid, 50 chosen (17 / 17 / 16, 27 matched).
+- No valid target peaks at forecast hour 132 (126 h: 10, 138 h: 19). Cause: the 20-60 N integral of
+  max(|IVT| - 500, 0) changes with a sign fixed by the forecast hour, whatever the start hour (0/6/12/18 UTC:
+  43/20/29/16 of the 108 screens). It rises over the 6 h ending at 24, 42, 60, 78, 102, 114, 138, 174 h in 79-91 % of
+  screens (median +7 to +20 %) and falls over the 6 h ending at 18, 36, 72, 108, 168 h in 76-85 % (median -9 to -15 %).
+  The spacing is about 18 h. It is in the forecasts themselves (mask-independent), so it also affected the earlier
+  screens; cause not identified. It biases the excess-peak hour and a 6-h cost window. Hourly output is needed to
+  resolve it (the 6-h records alias it).

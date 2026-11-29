@@ -1,7 +1,7 @@
 {
  "case": "npac_2013-11-05_00",
  "era5_region": "west",
- "era5_peak_ivt": 905.7012117847834,
+ "era5_peak_ivt": 327.1755925219411,
  "n_nh_tracks": 15,
  "valid": true,
  "n_eligible": 2,
@@ -14,7 +14,12 @@
  "peak_time": "2013-11-04 18:00:00",
  "peak_lat": 41.89852610709784,
  "peak_lon": 158.90625,
- "peak_j_core": 653.5616978090301,
+ "peak_j": 219.1696968626004,
+ "peak_threshold": 888.070642562221,
+ "peak_core_area_km2": 583521.5696762952,
+ "peak_object_max": 1439.5388184762585,
+ "peak_core_inside_mask": 1.0,
+ "peak_at_track_end": false,
  "window_j_core": [
   601.7921920202054,
   620.4928276406682,

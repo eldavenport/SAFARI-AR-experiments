@@ -1,0 +1,50 @@
+{
+ "case": "npac_2020-01-19_06",
+ "era5_region": "central",
+ "era5_peak_ivt": 298.234727061202,
+ "n_nh_tracks": 14,
+ "valid": true,
+ "n_eligible": 2,
+ "matched_track": 18,
+ "match_distance_km": 630.171336059382,
+ "matched_track_eligible": false,
+ "matched_era5": false,
+ "target_track": 22,
+ "peak_hour": 156.0,
+ "peak_time": "2020-01-19 18:00:00",
+ "peak_lat": 35.34456902433891,
+ "peak_lon": 162.1875,
+ "peak_j": 267.76197207345575,
+ "peak_threshold": 910.9012280317285,
+ "peak_core_area_km2": 857002.8020487408,
+ "peak_object_max": 1821.802456063457,
+ "peak_core_inside_mask": 1.0,
+ "peak_at_track_end": false,
+ "window_j_core": [
+  700.7995631137669,
+  693.991947679783,
+  863.1314995754178,
+  790.1687780543341,
+  714.0791236860397
+ ],
+ "window_j_whole": [
+  609.4246442456443,
+  608.4346981435787,
+  670.5891625606137,
+  614.0464000044899,
+  585.9881318471845
+ ],
+ "window_hours": [
+  144.0,
+  150.0,
+  156.0,
+  162.0,
+  168.0
+ ],
+ "mid_lon_window": 162.51013931438024,
+ "mid_lat_window": 32.951577136934496,
+ "jcm_region": "west",
+ "hours_since_genesis": 60.0,
+ "length_km": 3298.0601637639184,
+ "max_excess_km": 490.3749664945743
+}

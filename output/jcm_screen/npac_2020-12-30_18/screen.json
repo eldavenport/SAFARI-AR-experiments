@@ -1,12 +1,50 @@
 {
  "case": "npac_2020-12-30_18",
  "era5_region": "west",
- "era5_peak_ivt": 1030.827210852981,
+ "era5_peak_ivt": 386.50449938963874,
  "n_nh_tracks": 14,
- "valid": false,
- "n_eligible": 0,
+ "valid": true,
+ "n_eligible": 1,
  "matched_track": 25,
  "match_distance_km": 392.95264759622023,
  "matched_track_eligible": false,
- "reason": "no eligible North Pacific AR peaking at hours 123-168"
+ "matched_era5": false,
+ "target_track": 21,
+ "peak_hour": 138.0,
+ "peak_time": "2020-12-30 12:00:00",
+ "peak_lat": 37.21712835593436,
+ "peak_lon": 203.43749999999997,
+ "peak_j": 225.85580037374757,
+ "peak_threshold": 717.1457000401252,
+ "peak_core_area_km2": 1144980.2678057663,
+ "peak_object_max": 1434.2914000802505,
+ "peak_core_inside_mask": 1.0,
+ "peak_at_track_end": false,
+ "window_j_core": [
+  519.5641050034513,
+  476.52287361991927,
+  560.7466764753718,
+  591.3750273989377,
+  602.9727582954532
+ ],
+ "window_j_whole": [
+  480.57453810684996,
+  468.9069707366511,
+  504.4205479075246,
+  502.65432528934815,
+  516.8304814924014
+ ],
+ "window_hours": [
+  126.0,
+  132.0,
+  138.0,
+  144.0,
+  150.0
+ ],
+ "mid_lon_window": 213.08091800219154,
+ "mid_lat_window": 37.39079154456873,
+ "jcm_region": "east",
+ "hours_since_genesis": 18.0,
+ "length_km": 8121.094207517883,
+ "max_excess_km": 385.3470787056333
 }

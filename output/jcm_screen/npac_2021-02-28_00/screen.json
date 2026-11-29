@@ -1,7 +1,7 @@
 {
  "case": "npac_2021-02-28_00",
  "era5_region": "central",
- "era5_peak_ivt": 824.6498373794695,
+ "era5_peak_ivt": 347.98102156127857,
  "n_nh_tracks": 18,
  "valid": true,
  "n_eligible": 2,
@@ -14,7 +14,12 @@
  "peak_time": "2021-02-27 18:00:00",
  "peak_lat": 34.876429173687995,
  "peak_lon": 160.78124999999997,
- "peak_j_core": 635.4567273021212,
+ "peak_j": 328.726290872021,
+ "peak_threshold": 905.6140734813224,
+ "peak_core_area_km2": 724899.4630990694,
+ "peak_object_max": 1811.2281469626448,
+ "peak_core_inside_mask": 1.0,
+ "peak_at_track_end": false,
  "window_j_core": [
   597.9074072657781,
   597.9967026514478,
