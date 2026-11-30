@@ -395,3 +395,39 @@ lowest-model-level temperature, and the model orography, from which sea-level pr
 (over the ocean surface pressure is sea-level pressure), so that JCM cyclones on a target AR can be identified and
 flagged after the runs. No case is rejected on this before the adjoint runs. npac_2022-10-17_12 is the first to check
 (M0 = 2807 kg m-1 s-1 with a core of 0.14e6 km2, compact vortex-like maxima in S8).
+
+## S11: forecast-clock oscillation of JCM |IVT| (2026-11-30)
+
+**Use.** Decide how the peak time and the 6-h cost window are protected from a model oscillation that is not part of
+the AR. Figure `S11_oscillation.{png,pdf}` (`fig_oscillation.py`); series from `oscillation_series.py`; hourly fields
+from `jcm/oscillation_probe.sbatch` (job 36647071: npac_2014-12-18_00, start 00 UTC, and npac_2019-12-28_12, start
+12 UTC).
+
+**How it was found.** Under the one peak definition no valid target of the 108 screens peaks at forecast hour 132
+(126 h: 10, 138 h: 19). The 20-60 N integral of max(|IVT| - 500, 0) rises over the 6 h ending at 24, 42, 60, 78, 102,
+114, 138 and 174 h in 79-91 % of the 108 screens (median +7 to +20 %) and falls over the 6 h ending at 18, 36, 72, 108
+and 168 h in 76-85 % (median -9 to -15 %), whatever the start hour.
+
+**What it is (hourly probe).**
+- Period 18.98 h and 18.87 h in the two forecasts (decaying-cosine fit to the 19-h high-passed 20-60 N mean |IVT|);
+  e-folding times 212 h and 381 h, so it lasts the whole forecast.
+- Locked to the forecast clock: the two forecasts' high-passed series correlate at 0.89 (20-60 N |IVT|), 0.88
+  (tropics, 60-20 S, tropical precipitation) at equal forecast hour, with starts 12 h of the day apart.
+- Zonally symmetric mass oscillation between the tropics and the midlatitudes of both hemispheres: zonal-mean surface
+  pressure amplitude 86 Pa at the equator and 39-56 Pa at 40-50 degrees with the opposite phase, nodes near 22 degrees
+  N and S; zonal wavenumber 0 holds 86 Pa at the equator against <= 15 Pa in each of wavenumbers 1-4. The zonal-mean
+  meridional vapour transport (16 kg m-1 s-1 at 10-20 degrees) is antisymmetric about the equator and in quadrature
+  with the pressure.
+- It is in the wind, not the moisture: 20-60 N vapour-weighted wind speed varies by 1.0-1.4 % (sd), column vapour by
+  0.25-0.29 %.
+- Size: 20-60 N mean |IVT| +/- 3.5 kg m-1 s-1 at the start (2 %; sd 1.2-1.5 % over the run); the excess above
+  500 kg m-1 s-1 has sd 5.8-8.6 %, because a small change of |IVT| is a large change of the part above a threshold.
+
+**Reading.** A zonally symmetric inertia-gravity oscillation excited by the imbalance of the interpolated ERA5
+initial state (no initialization step is applied) and weakly damped. [citation: normal modes of the zonally symmetric
+atmosphere; initialization of primitive-equation models] The identification with a specific normal mode has not been
+checked against theory.
+
+**Open decision.** Options: (1) remove it at the source (an initialization step before the forecast); (2) keep the
+forecasts and make the diagnostics insensitive to it (peak time and cost from a one-period, 19-h mean); (3) accept it
+and state the bias. Not decided.
