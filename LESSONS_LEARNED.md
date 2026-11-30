@@ -142,3 +142,16 @@
   40 % of the detrended variance over 76 h. A one-mode fit is the wrong model of the imbalance.
 - The small change to the initial zonal mean changed 20-60 N |IVT| by 7.5 / 30 / 60 / 73 kg m-1 s-1 rms at 24 / 72 /
   144 / 240 h (field sd 220 at 144 h): any initialization gives materially different day-6 forecasts.
+- Source of the imbalance (supporting_info/initial_balance_check.py, npac_2014-12-18_00, CPU): jcm.data.era5 takes
+  ERA5 surface pressure from the 1-degree WeatherBench2 store by bilinear interpolation with no hydrostatic adjustment
+  to the model's T255 orography, and T, u, v, q by pointwise log-p interpolation from 13 pressure levels. The model's
+  own discrete geopotential then differs from ERA5's at the same pressures by 81 m rms at every level below
+  sigma 0.34 (a surface term: about 10 hPa of surface pressure), with a zonal mean of 9-10 m rms (-8 m at the equator
+  and 40 N, +5 m at 20-30 N), i.e. about 100 Pa, the size of the oscillation. Above sigma 0.34 the zonal-mean
+  difference grows to 17-43 m (vertical interpolation to 8 levels).
+- Upstream has ERA5 nudging (jcm/nudging.py, jcm/data/era5.py: nudging_target; winds, optionally temperature, 6 h,
+  not surface pressure, bottom 2 levels excluded), a PhysicsTerm; our build (t255_model._speedy_atmosphere) does not
+  attach it.
+- srun for the jcm env on acompile: `srun --export=NONE ... /bin/bash -lc '...module load miniforge; conda activate
+  jcm-jem-veros; ...PYTHONPATH=$PWD; source ./data_paths.sh'` (without --export=NONE and -l, `module` is missing and
+  the Hugging Face cache path is not the jobs').
