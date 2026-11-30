@@ -3,7 +3,10 @@
 # hourly global IVT, column vapour, surface pressure and precipitation (1.4 GB per case). Task i = case i of
 # ../output/era5_candidates/ar_cases.json), into ../output/oscillation_probe/<case>/hourly.npz.
 #
-#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j> oscillation_probe.sbatch
+#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j> oscillation_probe.sbatch [passes]
+#
+# [passes] (default 0): number of mode_initialization.remove_mode passes before the forecast (38 coupled steps each,
+# ~1 min); the output then goes to ../output/oscillation_probe_init<passes>/<case>.
 #
 # GPU: the full RTX PRO 6000, the GPU type of the stage-4 adjoint runs, so those repeat this trajectory (the H200 2g
 # slice repeats the RTX's, the 3g slice does not beyond 1 day: COMPUTE_REFERENCE.md section 2). gpu-normal caps a user
@@ -30,7 +33,9 @@ unset LD_LIBRARY_PATH   # CUDA/cuDNN come from the jax[cuda12] wheels (run_ar_pe
 bash ./check_upstream.sh
 export T255_AR_SUITE=../output/era5_candidates
 T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID:?array job}" "$T255_AR_SUITE")
-export T255_CASE T255_OUTPUT=../output/oscillation_probe/${T255_CASE}
+export T255_MODE_INIT=${1:-0}
+SUFFIX=""; [[ "$T255_MODE_INIT" != 0 ]] && SUFFIX="_init${T255_MODE_INIT}"
+export T255_CASE T255_OUTPUT=../output/oscillation_probe${SUFFIX}/${T255_CASE}
 source ./data_paths.sh
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 echo "case $T255_CASE  host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)"

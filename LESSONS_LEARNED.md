@@ -133,3 +133,12 @@
   (1 % of vapour-weighted speed), not the moisture. A threshold excess amplifies it (2 % of mean |IVT| -> 6-9 % of
   the excess above 500).
 - Check any new threshold-based diagnostic of JCM output for a 19-h signal before interpreting 6-hourly changes.
+- Single-harmonic removal failed (jcm/mode_initialization.py, jobs 36655445 one pass, 36655446 two passes, case
+  npac_2014-12-18_00): the 19-h surface-pressure amplitude at the equator fell only from 85.6 Pa to 72.2 Pa and 59.7 Pa,
+  the high-passed 20-60 N excess sd from 0.555 to 0.509 and 0.503. The fit chose the 16.0-h edge of its period range
+  with 44 % residual. Cause: the zonal-mean surface pressure holds a ladder of zonally symmetric modes, the same in
+  both probes (18.8, 11.5, 8.9, 7.3, 6.2 h; the 11.5-h one is the largest in pressure, the 18.8-h one dominates
+  |IVT|), and the raw equatorial anomaly is 140 Pa (sd, first 48 h), not 86 Pa; quadratic + 3 harmonics still leaves
+  40 % of the detrended variance over 76 h. A one-mode fit is the wrong model of the imbalance.
+- The small change to the initial zonal mean changed 20-60 N |IVT| by 7.5 / 30 / 60 / 73 kg m-1 s-1 rms at 24 / 72 /
+  144 / 240 h (field sd 220 at 144 h): any initialization gives materially different day-6 forecasts.
