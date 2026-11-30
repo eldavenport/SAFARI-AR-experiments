@@ -99,6 +99,9 @@ class T255Model:
 # jcm/physics/speedy/speedy_terms.py:920-923). Prescribed by default (user, 2026-11-19: "leaving land off for
 # now"): the slab costs +30 % per adjoint step (jobs 35994419 vs 35988428, LESSONS_LEARNED.md).
 SPEEDY_LAND = os.environ.get("T255_SPEEDY_LAND", "prescribed")
+# Test A (user, 2026-11-30): T255_PS_ADJUST=1 adjusts the ERA5 initial surface pressure hydrostatically to the model
+# orography (hydrostatic_adjustment.py). Default off: the suite's runs so far use the unadjusted state.
+PS_ADJUST = os.environ.get("T255_PS_ADJUST", "0") == "1"
 
 
 def _speedy_atmosphere(condensation: dict | None):
@@ -117,7 +120,13 @@ def _speedy_atmosphere(condensation: dict | None):
     )
     forcing = restrict_forcing_to_window(
         ForcingData.from_bundles(coords, surface="pd"), start, start + np.timedelta64(DAYS, "D"))
-    atm = JCMComponent(atm_model, forcing=forcing, initial_state=era5_state(coords, START))
+    initial = era5_state(coords, START)
+    if PS_ADJUST:
+        from hydrostatic_adjustment import adjust_state
+        initial, shift = adjust_state(initial, coords, terrain.orog)
+        print(f"hydrostatic surface-pressure adjustment: rms d(ln p_s) {np.sqrt((shift ** 2).mean()):.3e}, "
+              f"zonal-mean rms {np.sqrt((shift.mean(axis=0) ** 2).mean()):.3e}", flush=True)
+    atm = JCMComponent(atm_model, forcing=forcing, initial_state=initial)
     return coords, atm_model, terrain, atm
 
 

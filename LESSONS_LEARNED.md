@@ -155,3 +155,19 @@
 - srun for the jcm env on acompile: `srun --export=NONE ... /bin/bash -lc '...module load miniforge; conda activate
   jcm-jem-veros; ...PYTHONPATH=$PWD; source ./data_paths.sh'` (without --export=NONE and -l, `module` is missing and
   the Hugging Face cache path is not the jobs').
+- Test A (user 2026-11-30; job 36659127; jcm/hydrostatic_adjustment.py, T255_PS_ADJUST=1, default off): first-order
+  hydrostatic adjustment of the initial surface pressure to the model orography from the sigma > 0.5 levels
+  (9.2 hPa rms, -195 to +139 hPa over steep orography, zonal mean 59 Pa rms: +87 Pa at the equator, -47 Pa at 20 N,
+  +108 Pa at 40 N; global mean +0.5 Pa). Result: no effect on the oscillation (supporting_info/compare_probe.py,
+  npac_2014-12-18_00, first 96 h). Equatorial zonal-mean pressure amplitude at 18.8 / 11.5 h: 107 / 127 Pa without and
+  107 / 127 Pa with; at 45 N 69 / 78 against 70 / 78 Pa; 20-60 N mean |IVT| 2.41 / 1.12 against 2.36 / 1.16
+  kg m-1 s-1. The surface-pressure/orography mismatch is therefore not the source.
+- The adjustment itself is gone within an hour: the surface-pressure difference between the two runs is 56 Pa rms at
+  hour 1 (922 Pa applied), with a nearly uniform zonal mean of -10 to -25 Pa and none of the applied pattern. A
+  surface-pressure (external-mode) anomaly disperses as fast gravity waves and does not feed the 18.8 h and 11.5 h
+  modes. Those are slow for external modes; the reading (not yet tested) is that they are internal modes, excited by
+  the temperature field or by the heating, e.g. the vertical interpolation aloft, the clamp above 50 hPa, or the
+  physics spin-up. Their near-identical form in two cases (correlation 0.89) points to a source that is the same in
+  every forecast.
+- The forecasts still diverge: 20-60 N |IVT| differs by 8.5 / 33 / 64 / 78 kg m-1 s-1 rms at 24 / 72 / 144 / 240 h.
+- /tmp is node-local: a script for srun must sit on /projects or /scratch.
