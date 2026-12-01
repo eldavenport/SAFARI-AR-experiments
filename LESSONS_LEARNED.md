@@ -180,3 +180,16 @@
   cycle), so it is an initial displacement, not a response that grows with the heating. The top level (25 hPa for
   a 1000 hPa surface) is above the ERA5 data (50 hPa top), where jcm.data.era5 clamps T, u, v to the 50 hPa values.
   The 11.5 h mode is nearly uniform in the vertical (v 0.3-0.5 m s-1, T about 0.1 K at all levels).
+- Top level from ERA5 at its own pressure (user 2026-11-30; job 36666509; jcm/top_level_era5.py, T255_TOP_ERA5=<file>,
+  default off; output oscillation_probe_top). The clamped top level (13-26 hPa given the 50 hPa values) was 14.7 K too
+  cold at the equator and 21.8 m s-1 too westerly there (rms change 8.7 K, 10.7 m s-1). Replacing its T, u, v, q with
+  ERA5 from the 37-level ARCO store (10/20/30/50 hPa, log-p) removes most of the oscillation (first 96 h, without ->
+  with): equatorial zonal-mean pressure 107 -> 12 Pa at 18.8 h and 127 -> 50 Pa at 11.5 h; at 45 N 69 -> 11 and
+  78 -> 30 Pa; 20-60 N mean |IVT| 2.41 -> 0.07 and 1.12 -> 0.49 kg m-1 s-1; its high-passed sd in 48-h blocks
+  3.19/2.00/2.33/1.72/1.16 -> 1.53/0.55/0.59/0.70/0.57; the excess above 500: 0.64/0.68/0.77/0.71/0.34 ->
+  0.37/0.32/0.37/0.54/0.18 (mean 12). Top-level temperature amplitude at the equator 1.79 -> 0.39 K. The clamp above
+  50 hPa is the source of the 18.8 h mode and of most of the 11.5 h mode. One case.
+- The two forecasts differ by 17 / 42 / 80 / 93 kg m-1 s-1 rms in 20-60 N |IVT| at 24 / 72 / 144 / 240 h: a corrected
+  initial state means re-screening.
+- ARCO ERA5: open with chunks=None (the dask graph over the store ran out of memory at 15 GB); one hour of one
+  variable is a 154 MB chunk of all 37 levels.

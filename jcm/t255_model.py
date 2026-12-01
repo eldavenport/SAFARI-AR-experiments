@@ -102,6 +102,8 @@ SPEEDY_LAND = os.environ.get("T255_SPEEDY_LAND", "prescribed")
 # Test A (user, 2026-11-30): T255_PS_ADJUST=1 adjusts the ERA5 initial surface pressure hydrostatically to the model
 # orography (hydrostatic_adjustment.py). Default off: the suite's runs so far use the unadjusted state.
 PS_ADJUST = os.environ.get("T255_PS_ADJUST", "0") == "1"
+# Test (user, 2026-11-30): T255_TOP_ERA5=<file from top_level_era5.py> replaces the clamped top level. Default off.
+TOP_ERA5 = os.environ.get("T255_TOP_ERA5") or None
 
 
 def _speedy_atmosphere(condensation: dict | None):
@@ -126,6 +128,11 @@ def _speedy_atmosphere(condensation: dict | None):
         initial, shift = adjust_state(initial, coords, terrain.orog)
         print(f"hydrostatic surface-pressure adjustment: rms d(ln p_s) {np.sqrt((shift ** 2).mean()):.3e}, "
               f"zonal-mean rms {np.sqrt((shift.mean(axis=0) ** 2).mean()):.3e}", flush=True)
+    if TOP_ERA5:
+        from top_level_era5 import replace_top
+        initial, diff = replace_top(initial, coords, TOP_ERA5)
+        print("top level from ERA5 at its own pressure: rms change " + ", ".join(
+            f"{n} {np.sqrt((d ** 2).mean()):.3g}" for n, d in diff.items()), flush=True)
     atm = JCMComponent(atm_model, forcing=forcing, initial_state=initial)
     return coords, atm_model, terrain, atm
 
