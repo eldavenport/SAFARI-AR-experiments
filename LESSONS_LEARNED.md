@@ -171,3 +171,12 @@
   every forecast.
 - The forecasts still diverge: 20-60 N |IVT| differs by 8.5 / 33 / 64 / 78 kg m-1 s-1 rms at 24 / 72 / 144 / 240 h.
 - /tmp is node-local: a script for srun must sit on /projects or /scratch.
+- Vertical structure (user 2026-11-30; job 36662880; oscillation_probe.py zonal.npz, supporting_info/zonal_modes.py;
+  npac_2014-12-18_00, first 96 h). The 18.8 h mode sits in the top two levels (sigma 0.025 and 0.095): zonal-mean
+  temperature amplitude 1.79 K and 1.24 K at the equator against <= 0.1 K from sigma 0.34 down; meridional wind
+  5.0-6.0 m s-1 at 15-30 degrees at the top level, antisymmetric about the equator, against 0.5-0.8 m s-1 below
+  sigma 0.34 with the opposite phase; zonal wind 3.1-4.3 m s-1 at 30-45 degrees at the top level. It is present at
+  hour 0 (equatorial temperature anomaly from the trend -2.6 K and -2.1 K in the top two levels, at an extreme of the
+  cycle), so it is an initial displacement, not a response that grows with the heating. The top level (25 hPa for
+  a 1000 hPa surface) is above the ERA5 data (50 hPa top), where jcm.data.era5 clamps T, u, v to the 50 hPa values.
+  The 11.5 h mode is nearly uniform in the vertical (v 0.3-0.5 m s-1, T about 0.1 K at all levels).
