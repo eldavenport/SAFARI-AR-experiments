@@ -1,9 +1,11 @@
 #!/bin/bash
-# Stage 3 inputs: ERA5 SST and the GLORYS initial ocean state at 00 UTC of each ERA5 candidate's start date
+# Stage 3 inputs: the ERA5 initial atmosphere (era5_initial.py, 37 levels), ERA5 SST and the GLORYS initial ocean state at 00 UTC of each ERA5 candidate's start date
 # (prefetch_02_t255_data.py, the steps SAFARI-DA's forecast_compare_prefetch.sbatch runs for lead144). Task i = case i of
-# ../output/era5_candidates/ar_cases.json. The ERA5 initial atmosphere is read by the GPU job itself (as lead144).
+# ../output/era5_candidates/ar_cases.json.
 #
-#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j,...>%6 prefetch_screen.sbatch
+#   cd /projects/$USER/SAFARI-AR-experiments/jcm && sbatch --export=NONE --array=<i,j,...>%6 prefetch_screen.sbatch [steps]
+#
+# [steps] (default all four): e.g. era5_initial alone when the SST and GLORYS files exist (2-3 min, < 15 GB).
 #
 # Resources as SAFARI-DA's forecast_compare_prefetch.sbatch: 32G (two 1/12-degree daily means per variable), 4 CPUs; its lead144
 # tasks took 2-8 min (job 35797293), so 1 h.
@@ -29,6 +31,7 @@ export T255_CASE
 source ./data_paths.sh
 export JAX_PLATFORMS=cpu PYTHONUNBUFFERED=1
 echo "case $T255_CASE  start $(python -c 'import t255_common as c; print(c.START)')  GLORYS $T255_GLORYS_FILE  $(date -Is)"
-python prefetch_02_t255_data.py --only era5_sst glorys_initial_state glorys_veros_check
-python prefetch_02_t255_data.py --check --only era5_sst glorys_initial_state glorys_veros_check
+STEPS=${*:-era5_initial era5_sst glorys_initial_state glorys_veros_check}
+python prefetch_02_t255_data.py --only $STEPS
+python prefetch_02_t255_data.py --check --only $STEPS
 echo "end $(date -Is)"

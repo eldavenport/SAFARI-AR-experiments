@@ -9,7 +9,7 @@ the forecast with; it builds no model and takes no step.
     python prefetch_02_t255_data.py --check    # verify, with the Hugging Face hub forced offline
 
 Cache locations come from the environment (``data_paths.sh``):
-HF_HOME, JCM_ERA5_CACHE, VEROS_ASSET_DIR, T255_ERA5_SST_FILE, T255_ERA5_ATMOS_FILE,
+HF_HOME, JCM_ERA5_CACHE, VEROS_ASSET_DIR, T255_ERA5_INITIAL_FILE, T255_ERA5_SST_FILE, T255_ERA5_ATMOS_FILE,
 T255_ERA5_PRECIP_FILE, T255_GLORYS_FILE.
 
 The GLORYS download needs a Copernicus Marine account. Credentials are never read here: the
@@ -39,13 +39,9 @@ def log(message: str) -> None:
 
 
 def jcm_inputs(check: bool) -> None:
-    """Terrain, surface forcing bundle and ERA5 initial state at T255 (notebook cell 4)."""
-    import numpy as np
-
-    from jcm.data import era5
+    """Terrain and surface forcing bundle at T255 (notebook cell 4)."""
     from jcm.data.remote import fetch
     from jcm.forcing import ForcingData
-    from jcm.initial_states import era5_state
     from jcm.physics.speedy.speedy_coords import get_speedy_coords
     from jcm.terrain import TerrainData
 
@@ -59,15 +55,21 @@ def jcm_inputs(check: bool) -> None:
     ForcingData.from_bundles(coords, surface="pd")
     log("surface forcing bundle (pd): resolved")
 
-    # era5_state reads the day's window through dataset_on_model_grid with these variables
-    # (jcm/data/era5.py: initial_state); the cache file name is derived the same way.
-    cached = era5.cache_dir() / era5._window_key(coords, START, START, "6h", ("u", "v", "T", "q", "z"))
-    if check and not cached.exists():
-        raise FileNotFoundError(f"ERA5 initial state not cached: {cached}")
-    state = era5_state(coords, START)
+
+def era5_initial(check: bool) -> None:
+    """The atmosphere's initial state from ERA5's 37 pressure levels (era5_initial.py)."""
+    import numpy as np
+
+    import era5_initial as builder
+    from jcm.physics.speedy.speedy_coords import get_speedy_coords
+
+    path = pathlib.Path(os.environ["T255_ERA5_INITIAL_FILE"])
+    if not check:
+        builder.fetch(get_speedy_coords(spectral_truncation=SPECTRAL_TRUNCATION), START, path)
+    state = builder.initial_state(path)
     if not np.all(np.isfinite(np.asarray(state.temperature))):
         raise ValueError("ERA5 initial state has non-finite temperature")
-    log(f"ERA5 initial state: {cached}")
+    log(f"ERA5 initial state: {path} {state.temperature.shape}")
 
 
 def era5_sst(check: bool) -> None:
@@ -328,7 +330,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.check:
         os.environ["HF_HUB_OFFLINE"] = "1"   # must be set before huggingface_hub is imported
-    steps = (era5_sst, veros_climatology, glorys_initial_state, glorys_veros_check, jcm_inputs, era5_verification)
+    steps = (era5_initial, era5_sst, veros_climatology, glorys_initial_state, glorys_veros_check, jcm_inputs, era5_verification)
     for step in steps:
         if not args.only or step.__name__ in args.only:
             step(args.check)

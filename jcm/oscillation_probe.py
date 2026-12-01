@@ -11,9 +11,6 @@ Also ``OUTPUT/zonal.npz`` (user, 2026-11-30: the vertical structure of the zonal
 temperature (K), u, v (m s-1) and specific humidity (kg kg-1) on the model levels, (time, level, lat), with hours
 starting at 0 (the initial state), sigma and lat.
 
-T255_MODE_INIT=<n> (default 0) first applies mode_initialization.remove_mode n times and saves its record
-(init_period_h, init_removed_ps_zonal_mean, init_lsp_residual_fraction; one row per pass).
-
     T255_AR_SUITE=../output/era5_candidates T255_CASE=<id> T255_OUTPUT=<dir> python oscillation_probe.py
 """
 
@@ -29,10 +26,8 @@ from t255_model import build_model  # noqa: E402  first: Veros on JAX, x64 on
 import jax  # noqa: E402
 import numpy as np  # noqa: E402
 
-from mode_initialization import remove_mode  # noqa: E402
 from t255_common import CASE, COUPLING_HOURS, DAYS, N_STEPS, OUTPUT, START  # noqa: E402
 
-MODE_INIT = int(os.environ.get("T255_MODE_INIT", "0"))
 FIELDS = ("ivt_u", "ivt_v", "tcwv", "surface_pressure", "precipitation")
 ZONAL = ("temperature", "u_wind", "v_wind", "specific_humidity")
 
@@ -60,13 +55,7 @@ def main() -> None:
     order = np.argsort(model.alat)                                   # latitude increasing
     out = {n: np.empty((N_STEPS, shape[1], shape[0]), np.float32) for n in FIELDS}
     t0 = time.time()
-    carry, record = model.initial, []
-    for _ in range(MODE_INIT):
-        carry, info = remove_mode(model, forward_step, carry, coupling_hours=COUPLING_HOURS)
-        record.append(info)
-        print(f"mode initialization: period {info['period_h']:.1f} h, removed zonal-mean p_s up to "
-              f"{np.abs(info['removed_ps_zonal_mean']).max():.4g}, fit residual fraction "
-              f"{info['lsp_residual_fraction']:.3f}", flush=True)
+    carry = model.initial
     zm = [jax.device_get(jax.jit(zonal_means)(carry.components["atm"]["state"]))]   # hour 0
     for k in range(N_STEPS):
         carry, fields = forward_step(carry)
@@ -78,8 +67,7 @@ def main() -> None:
     for n in FIELDS:
         if not np.isfinite(out[n]).all():
             raise FloatingPointError(f"non-finite {n}")
-    init = {f"init_{k}": np.array([r[k] for r in record]) for k in (record[0] if record else {})}
-    np.savez(pathlib.Path(OUTPUT) / "hourly.npz", **out, **init, hours=(np.arange(N_STEPS) + 1) * COUPLING_HOURS,
+    np.savez(pathlib.Path(OUTPUT) / "hourly.npz", **out, hours=(np.arange(N_STEPS) + 1) * COUPLING_HOURS,
              lat=np.asarray(model.alat)[order], lon=np.asarray(model.alon), start=np.array(START), case=np.array(CASE))
     np.savez(pathlib.Path(OUTPUT) / "zonal.npz", hours=np.arange(N_STEPS + 1) * COUPLING_HOURS,
              sigma=np.asarray(model.coords.vertical.centers), lat=np.asarray(model.alat)[order],

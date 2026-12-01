@@ -431,3 +431,15 @@ checked against theory.
 **Open decision.** Options: (1) remove it at the source (an initialization step before the forecast); (2) keep the
 forecasts and make the diagnostics insensitive to it (peak time and cost from a one-period, 19-h mean); (3) accept it
 and state the bias. Not decided.
+
+**Update, 2026-11-30 (supersedes "one mode" and the open decision above; details in `LESSONS_LEARNED.md`).**
+- Zonal-mean surface pressure holds a ladder of modes (18.8, 11.5, 8.9, 7.3, 6.2 h), not one.
+- The 18.8 h mode sits in the model's top two levels and is present at hour 0 (`zonal_modes.py`). Its source is the
+  initial state: jcm's WeatherBench2 ERA5 has a 50 hPa top and clamps above it, so the top level (13-26 hPa) started
+  15 K too cold and 22 m s-1 too westerly at the equator.
+- Removing a fitted harmonic and a hydrostatic surface-pressure adjustment both failed to change it.
+- Decision (user): the initial state is built from ERA5's 37 pressure levels (`jcm/era5_initial.py`). For
+  npac_2014-12-18_00 (`compare_probe.py`, first 96 h) the 18.8 h mode falls from 107 to 12 Pa in equatorial zonal-mean
+  pressure and from 2.41 to 0.29 kg m-1 s-1 in 20-60 N mean |IVT|; the 11.5 h mode from 127 to 55 Pa and 1.12 to 0.52.
+  The residual 11.5 h mode is not explained.
+- Figure S11 shows the old initial state.

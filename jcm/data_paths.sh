@@ -6,14 +6,17 @@ DATA_ROOT=/scratch/alpine/$USER/jcm_jem_veros_data
 # jcm's boundary-condition mirror is read through the Hugging Face cache, cache first
 # (upstream/jax-gcm/jcm/data/remote.py: fetch).
 export HF_HOME=$DATA_ROOT/huggingface
-# jcm caches the ERA5 initial state, regridded to the model grid, here
-# (upstream/jax-gcm/jcm/data/era5.py: cache_dir).
+# jcm's own cache of WeatherBench2 ERA5 on the model grid (upstream/jax-gcm/jcm/data/era5.py: cache_dir): the
+# forecast-comparison fields (era5_verification) and the deferred ECHAM path's initial state.
 export JCM_ERA5_CACHE=$DATA_ROOT/era5-cache
 # Veros' global_1deg climatology asset (upstream/veros-jittable/veros/tools/assets.py).
 export VEROS_ASSET_DIR=$DATA_ROOT/veros-assets
 # The run's start and length from t255_common (T255_CASE selects a suite case; unset, the 2022-12-21 case),
 # so the dated file names below follow the case. Needs the jcm-jem-veros env's python (sourced after conda activate).
 read -r T255_START T255_DAYS < <(python -c "import t255_common as c; print(c.START, c.DAYS)")
+# The atmosphere's initial state at the start (with its hour) on the T255 grid and sigma levels, from ERA5's 37
+# pressure levels (era5_initial.py; prefetch_02_t255_data.py: era5_initial).
+export T255_ERA5_INITIAL_FILE=$DATA_ROOT/era5_initial_t255_sigma_${T255_START}.nc
 # The dated files are daily (00 UTC): a T255_EXPERIMENT=lead120 START carries an hour, its files use its date.
 T255_START=${T255_START:0:10}
 T255_LAST_DAY=$(date -u -d "$T255_START + $((T255_DAYS - 1)) days" +%F)

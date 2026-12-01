@@ -193,3 +193,13 @@
   initial state means re-screening.
 - ARCO ERA5: open with chunks=None (the dask graph over the store ran out of memory at 15 GB); one hour of one
   variable is a 154 MB chunk of all 37 levels.
+- Adopted (user 2026-11-30): the SPEEDY initial state comes from ERA5's 37 pressure levels (jcm/era5_initial.py;
+  0.25 deg averaged to 0.5 deg, then jcm's own _to_model_grid; prefetch step era5_initial, file
+  T255_ERA5_INITIAL_FILE). Confirming probe, job 36670706 (output oscillation_probe_era5_37), against the
+  WeatherBench2 13-level state, first 96 h: equatorial zonal-mean pressure 107 -> 12 Pa (18.8 h), 127 -> 55 Pa
+  (11.5 h); 45 N 69 -> 12, 78 -> 32 Pa; 20-60 N mean |IVT| 2.41 -> 0.29, 1.12 -> 0.52 kg m-1 s-1; excess above 500,
+  high-passed sd in 48-h blocks 0.64/0.68/0.77/0.71/0.34 -> 0.36/0.47/0.32/0.42/0.29. The same as the top-level-only
+  test, so the denser levels below 50 hPa do not reduce the residual 11.5 h mode (source not identified). Model
+  geopotential against ERA5's on the new state: 48 m rms (81 m before), zonal mean about 6 m at sigma >= 0.51.
+- The test code (mode_initialization, hydrostatic_adjustment, top_level_era5 and their switches) is removed; it is
+  in git history up to 5d82d1b. All screens, targets and the 50 cases made before this are from the old initial state.

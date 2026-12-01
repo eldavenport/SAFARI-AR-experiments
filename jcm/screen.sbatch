@@ -34,6 +34,6 @@ source ./data_paths.sh
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 echo "case $T255_CASE  host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-test -f "$T255_ERA5_SST_FILE" && test -f "$T255_GLORYS_FILE" || { echo "prefetch missing: run prefetch_screen.sbatch"; exit 1; }
+test -f "$T255_ERA5_INITIAL_FILE" && test -f "$T255_ERA5_SST_FILE" && test -f "$T255_GLORYS_FILE" || { echo "prefetch missing: run prefetch_screen.sbatch"; exit 1; }
 python screen_forecast.py
 echo "end $(date -Is)"

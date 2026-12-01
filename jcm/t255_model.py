@@ -28,12 +28,13 @@ import jcm
 import jcm.constants as c
 from jcm.data.remote import fetch
 from jcm.forcing import ForcingData
-from jcm.initial_states import era5_state
+from jcm.initial_states import era5_state   # ECHAM only (deferred); SPEEDY: era5_initial
 from jcm.physics.speedy.params import Parameters
 from jcm.physics.speedy.speedy_coords import get_speedy_coords
 from jcm.physics.speedy.speedy_terms import speedy_physics
 from jcm.terrain import TerrainData
 
+from era5_initial import initial_state as era5_initial_state
 from jem import Coupler
 from jem.components import JCMComponent, VerosComponent
 from jem.components.jcm.forcing_window import restrict_forcing_to_window
@@ -99,11 +100,6 @@ class T255Model:
 # jcm/physics/speedy/speedy_terms.py:920-923). Prescribed by default (user, 2026-11-19: "leaving land off for
 # now"): the slab costs +30 % per adjoint step (jobs 35994419 vs 35988428, LESSONS_LEARNED.md).
 SPEEDY_LAND = os.environ.get("T255_SPEEDY_LAND", "prescribed")
-# Test A (user, 2026-11-30): T255_PS_ADJUST=1 adjusts the ERA5 initial surface pressure hydrostatically to the model
-# orography (hydrostatic_adjustment.py). Default off: the suite's runs so far use the unadjusted state.
-PS_ADJUST = os.environ.get("T255_PS_ADJUST", "0") == "1"
-# Test (user, 2026-11-30): T255_TOP_ERA5=<file from top_level_era5.py> replaces the clamped top level. Default off.
-TOP_ERA5 = os.environ.get("T255_TOP_ERA5") or None
 
 
 def _speedy_atmosphere(condensation: dict | None):
@@ -122,17 +118,8 @@ def _speedy_atmosphere(condensation: dict | None):
     )
     forcing = restrict_forcing_to_window(
         ForcingData.from_bundles(coords, surface="pd"), start, start + np.timedelta64(DAYS, "D"))
-    initial = era5_state(coords, START)
-    if PS_ADJUST:
-        from hydrostatic_adjustment import adjust_state
-        initial, shift = adjust_state(initial, coords, terrain.orog)
-        print(f"hydrostatic surface-pressure adjustment: rms d(ln p_s) {np.sqrt((shift ** 2).mean()):.3e}, "
-              f"zonal-mean rms {np.sqrt((shift.mean(axis=0) ** 2).mean()):.3e}", flush=True)
-    if TOP_ERA5:
-        from top_level_era5 import replace_top
-        initial, diff = replace_top(initial, coords, TOP_ERA5)
-        print("top level from ERA5 at its own pressure: rms change " + ", ".join(
-            f"{n} {np.sqrt((d ** 2).mean()):.3g}" for n, d in diff.items()), flush=True)
+    # ERA5's 37 pressure levels, not jcm's WeatherBench2 13 (top 50 hPa, clamped above): era5_initial.py
+    initial = era5_initial_state(os.environ["T255_ERA5_INITIAL_FILE"])
     atm = JCMComponent(atm_model, forcing=forcing, initial_state=initial)
     return coords, atm_model, terrain, atm
 

@@ -1,4 +1,4 @@
-"""Diagnostic (user, 2026-11-30): how far the interpolated ERA5 initial state (jcm.data.era5.initial_state) is from
+"""Diagnostic (user, 2026-11-30): how far the interpolated ERA5 initial state (jcm/era5_initial.py) is from
 hydrostatic consistency with the model. Compares, on the model's sigma levels and grid,
   phi_model = the model's own discrete geopotential from the state's T, q and the model orography
               (dinosaur.primitive_equations.get_geopotential_on_sigma), with
@@ -6,20 +6,22 @@ hydrostatic consistency with the model. Compares, on the model's sigma levels an
 and prints the zonal mean of (phi_model - phi_era5) / g in metres by level and latitude. Run from jcm/ with the job
 environment (PYTHONPATH=jcm).
 """
+import os
+
 import numpy as np
 
 import jcm.constants as c
 from dinosaur import primitive_equations
-from jcm.data.era5 import initial_state
 from jcm.data.remote import fetch
 from jcm.physics.speedy.speedy_coords import get_speedy_coords
 from jcm.terrain import TerrainData
 
+from era5_initial import initial_state
 from t255_common import START
 
 coords = get_speedy_coords(spectral_truncation=255)
 terrain = TerrainData.from_coords(coords, terrain_file=fetch("bundles/t255/terrain.nc"), interpolate=True)
-s = initial_state(coords, START)
+s = initial_state(os.environ["T255_ERA5_INITIAL_FILE"])
 lat = np.degrees(np.asarray(coords.horizontal.latitudes))
 sigma = np.asarray(coords.vertical.centers)
 orog = np.asarray(terrain.orog)
@@ -32,7 +34,7 @@ print("START", START, "shapes", T.shape, "sigma centres", np.round(sigma, 3))
 print("phi_era5 range (m)", phi_era5.min() / c.grav, phi_era5.max() / c.grav, " phi_model range (m)", phi_model.min() / c.grav, phi_model.max() / c.grav)
 d = (phi_model - phi_era5) / c.grav                         # (lev, lon, lat) metres
 p = sigma[:, None, None] * ps[None]
-d = np.where((p < 1.0e5) & (p > 5.0e3), d, np.nan)         # ERA5 levels span 50-1000 hPa; outside it is clamped
+d = np.where((p < 1.0e5) & (p > 1.0e2), d, np.nan)         # ERA5 levels span 1-1000 hPa; outside it is clamped
 zm = np.nanmean(d, axis=1)                                  # (lev, lat)
 rows = [int(np.abs(lat - L).argmin()) for L in range(-80, 81, 10)]
 print("zonal mean of (phi_model - phi_era5) / g, metres; rows = level (sigma), columns = latitude")

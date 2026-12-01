@@ -1,5 +1,5 @@
 """Compare two hourly probes (jcm/oscillation_probe.py) of one case: the forecast-clock oscillation with and without an
-initialization (Test A, user 2026-11-30: jcm/hydrostatic_adjustment.py).
+initial state (user 2026-11-30; e.g. WeatherBench2 13 levels against ERA5 37 levels, jcm/era5_initial.py).
 
 For each run: least-squares amplitudes over FIT_HOURS of the zonally symmetric modes (periods LADDER_H, measured in the
 uninitialized probes, LESSONS_LEARNED.md) in zonal-mean surface pressure at the equator and 45 N, and in the 20-60 N
