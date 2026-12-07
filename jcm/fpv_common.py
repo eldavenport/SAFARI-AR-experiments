@@ -116,9 +116,56 @@ def slab_layers(dz: np.ndarray, layer_depth: np.ndarray, depth: float) -> tuple[
     return n, float(interfaces(dz)[n - 1])
 
 
+TROPICS_LAT = 15.0   # "the tropics should be equatorward of 15 latitude" (user, 2026-12-06)
+BANDS = ("global", "tropics", "extratropics")
+
+
+def smooth(density: np.ndarray, keep: np.ndarray, area: np.ndarray, lon: np.ndarray, lat: np.ndarray,
+           sigma_rad: float, chunk: int = 2048) -> np.ndarray:
+    """``density`` (lon, lat, layer) smoothed layer by layer over its ``keep`` cells with a Gaussian of great-circle
+    distance (standard deviation ``sigma_rad`` radians of arc), weighted by cell ``area`` and normalized over the
+    kept cells, so a constant stays constant up to the coast and the region's edge; zero elsewhere. ``chunk`` rows
+    of the distance matrix at a time (the global ocean has ~37 000 wet cells per layer)."""
+    y, x = np.deg2rad(lat)[None, :], np.deg2rad(lon)[:, None]
+    xyz = np.stack(np.broadcast_arrays(np.cos(y) * np.cos(x), np.cos(y) * np.sin(x), np.sin(y)), -1)
+    out = np.zeros(density.shape)
+    for k in range(density.shape[-1]):
+        m = keep[..., k]
+        if m.any():
+            p, a, d, s = xyz[m], area[m], density[..., k][m], np.zeros(int(m.sum()))
+            for i in range(0, s.size, chunk):
+                w = np.exp(-0.5 * (np.arccos(np.clip(p[i:i + chunk] @ p.T, -1.0, 1.0)) / sigma_rad) ** 2) * a
+                s[i:i + chunk] = (w @ d) / w.sum(axis=1)
+            out[..., k][m] = s
+    return out
+
+
+def band_pattern(gradient: np.ndarray, area: np.ndarray, dz: np.ndarray, wet: np.ndarray, n_layers: int,
+                 lon: np.ndarray, lat: np.ndarray, sigma_rad: float, band: str) -> np.ndarray:
+    """Unit pattern (max |dT| = 1) of a slab from the sensitivity per unit volume smoothed over the whole wet ocean
+    (``smooth``), then kept on ``band``: "global", "tropics" (|lat| <= TROPICS_LAT) or "extratropics" (the rest).
+    Before the scaling the tropical and extratropical patterns are the two parts of the global one (user,
+    2026-12-06: the influence of the tropics; fixed, physically motivated smoothing lengths)."""
+    keep = wet.copy()
+    keep[..., n_layers:] = False
+    density = smooth(np.where(keep, gradient / (area[..., None] * dz[None, None, :]), 0.0), keep, area, lon, lat,
+                     sigma_rad)
+    tropics = np.abs(lat) <= TROPICS_LAT
+    rows = dict(zip(BANDS, (np.ones(lat.size, bool), tropics, ~tropics)))[band]
+    density = np.where(rows[None, :, None], density, 0.0)
+    peak = np.abs(density).max()
+    if not peak > 0:
+        raise ValueError(f"the smoothed gradient is zero on the {band} slab")
+    return density / peak
+
+
 def pattern(gradient: np.ndarray, area: np.ndarray, dz: np.ndarray, wet: np.ndarray, region: np.ndarray,
-            n_layers: int, amplitude: float) -> np.ndarray:
+            n_layers: int, amplitude: float, lon: np.ndarray | None = None, lat: np.ndarray | None = None,
+            sigma_rad: float | None = None) -> np.ndarray:
     """The perturbation a * g_hat of a slab, (lon, lat, layer) like ``gradient``, zero below the slab.
+
+    With ``sigma_rad`` (and ``lon``, ``lat`` in degrees) the density is smoothed first (``smooth``): the large-scale
+    part of the sensitivity, for the smoothed-pattern test (user, 2026-12-06); dJ_pred stays <g, pattern>.
 
     g_hat = (dJ/dT_k / (A dz_k)) / max|...| on wet cells of ``region`` in the top ``n_layers``: the sensitivity per
     unit volume, i.e. the steepest-ascent direction under the volume-weighted norm sum dT^2 A dz (heat-content
@@ -128,6 +175,8 @@ def pattern(gradient: np.ndarray, area: np.ndarray, dz: np.ndarray, wet: np.ndar
     keep = wet & region[..., None]
     keep[..., n_layers:] = False
     density = np.where(keep, density, 0.0)
+    if sigma_rad is not None:
+        density = smooth(density, keep, area, lon, lat, sigma_rad)
     peak = np.abs(density).max()
     if not peak > 0:
         raise ValueError("the gradient is zero on the slab")

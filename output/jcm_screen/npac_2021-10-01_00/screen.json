@@ -2,11 +2,46 @@
  "case": "npac_2021-10-01_00",
  "era5_region": "central",
  "era5_peak_ivt": 307.8440364055962,
- "n_nh_tracks": 13,
- "valid": false,
- "n_eligible": 0,
- "matched_track": 21,
- "match_distance_km": 779.4744471544673,
+ "n_nh_tracks": 17,
+ "valid": true,
+ "n_eligible": 2,
+ "matched_track": null,
+ "match_distance_km": 1417.1495097218033,
  "matched_track_eligible": false,
- "reason": "no eligible North Pacific AR peaking at hours 123-168"
+ "matched_era5": false,
+ "target_track": 21,
+ "peak_hour": 138.0,
+ "peak_time": "2021-09-30 18:00:00",
+ "peak_lat": 39.089687563424945,
+ "peak_lon": 148.125,
+ "peak_j": 740.3210440531404,
+ "peak_threshold": 1982.0543589918634,
+ "peak_core_area_km2": 233472.30055233452,
+ "peak_object_max": 3836.293544502966,
+ "peak_core_inside_mask": 1.0,
+ "peak_at_track_end": false,
+ "window_j_core": [
+  480.6408903067573,
+  623.180119259583,
+  530.6942362346434,
+  641.9402640427156
+ ],
+ "window_j_whole": [
+  453.87004750484584,
+  589.3948447544014,
+  503.28233208449143,
+  591.3872916743564
+ ],
+ "window_hours": [
+  132.0,
+  138.0,
+  144.0,
+  150.0
+ ],
+ "mid_lon_window": 149.42018440063674,
+ "mid_lat_window": 46.8613775685499,
+ "jcm_region": "west",
+ "hours_since_genesis": 6.0,
+ "length_km": 7806.542574725078,
+ "max_excess_km": 140.04654429817737
 }

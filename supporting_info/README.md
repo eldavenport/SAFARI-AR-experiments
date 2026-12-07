@@ -94,13 +94,14 @@ the reference AR of pnw_2022-12-18 (1301 km step while lengthening from 6649 to 
 gap, then jumps of 2500 to > 10000 km in 6 h, e.g. track 2010-10-01_461: 224E -> 16E at core IVT ~250). None of the
 SAFARI-DA cases' tracks is excluded by rule A.
 
-## Stage 3: JCM screen and case choice (2026-11-21, redone 2026-11-24)
+## Stage 3: JCM screen and case choice (2026-11-21, redone 2026-11-24 and 2026-12-01)
 
 Data: 10-day JCM-JEM-Veros T255 forecasts from 144 h before each ERA5 peak (`jcm/screen_forecast.py`), IPART on JCM's
-6-hourly IVT and target selection (`screen/select_screen.py`): jobs 36059548-50, 36104075-77 and 36109044-46 (the
-candidate lists of 2026-11-21), 36290258-60 (the 22 unscreened candidates of the list without cyclone-flagged tracks)
-and 36294477-80 (3 east candidates added at 108); collection job 36294481 (`screen/collect_screen.py`). Screens are
-stored by case id, so a candidate is forecast once whichever list it first appeared in.
+6-hourly IVT and target selection (`screen/select_screen.py`), collection (`screen/collect_screen.py`). Current: all
+108 candidates forecast from the 37-level ERA5 initial state (S11), jobs 36698198 (initial states), 36698199
+(screens), 36698200 (selection) and 36698201 (collection), 2026-12-01; no task failed. The earlier screens (jobs
+36059548-50, 36104075-77, 36109044-46, 36290258-60, 36294477-81) started from the WeatherBench2 13-level state and
+were deleted; their `screen.json` files are in git history (last in commit 12c2931).
 
 ### S7 `S7_jcm_screen` (fig_jcm_screen.py) - which candidates give a usable JCM AR
 (a) Per ERA5 region: candidates screened, valid (an eligible JCM target AR peaking at 123-168 h), valid with the target
@@ -109,67 +110,66 @@ Window-mean axis midpoint of the ERA5 AR (line start) and of the JCM target (mar
 
 Used for: **choosing the 50 cases and extending the candidate list** (user 2026-11-21: "screen ~20 more candidates until
 we have 50"; user 2026-11-24: "as long as we are systematic about how we choose, you can proceed to find more
-candidates and run their forecasts"). History: the first 70 candidates gave 39 valid, 90 gave 19 / 19 / 15 and 99
-filled the 17 / 17 / 16 quota (no region fills another's). After the cyclone rule (last section) the redrawn 99 gave
-26 / 21 / 15 valid, one east short, so the list went to 108 by the same step of 3 per region and only its 3 new east
-candidates were screened (1 valid). Now: 102 of 108 candidates screened (west 33/36, central 33/36, east 36/36; the 6
-unscreened are weaker than every chosen case of their region, whose quota is full), 63 valid (26 / 21 / 16). The first
-valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 29 of them matched to ERA5 (11 / 8 /
-10). Against the 50 cases of 2026-11-21: 42 kept, the 8 cyclone-flagged ones replaced by npac_2013-11-05_00,
-2016-02-20_18, 2016-12-28_12, 2017-12-09_12 (west), 2020-12-13_00, 2022-01-13_00, 2022-01-29_18 (central) and
-2010-11-13_00 (east). Peak months of the 50: Oct 15, Nov 13, Dec 9, Jan 11, Feb 2. Findings:
-- Two ERA5 ARs can peak at the same time and so share a case id and a forecast: at 108 a west track (857 kg m-1 s-1)
-  has the peak time of the chosen east case npac_2017-10-26_12 (820). `collect_screen.load_screen` uses a screen only
-  for the ERA5 AR it was made for, so the west track counts as unscreened; it is below the west cut-off and cannot be
-  chosen. Open (user to decide): whether to allow only one candidate per peak time.
-- Matched targets peak within about +/- 12 h of the ERA5 peak; unmatched targets (another JCM AR, chosen as the
-  strongest eligible one) peak later, many 6-24 h after (b), and often far from the ERA5 AR (long lines in c). For
-  analyses that compare with the observed AR, use `jcm_matched_era5` in `output/jcm_screen/cases.json`.
-- Matching is least frequent in the central region (10 of 21 valid; west 15 of 26, east 10 of 16). Invalid screens are those whose JCM forecast has
-  no coherent, non-relaxed North Pacific AR peaking in the accepted hours; which criterion failed is not recorded in
-  `screen.json` (it can be recovered from `records.pkl`). The stage-0 reference AR npac_2022-12-27_00 is among them.
+candidates and run their forecasts"). History: the list grew 70 -> 90 -> 99 -> 108 to fill the 17 / 17 / 16 quota (no
+region fills another's); with the earlier initial state and peak definition 63 of 102 screens were valid. Now: 108 of
+108 screened, 71 valid (west 28, central 21, east 22), 45 of them matched to the ERA5 AR (20 / 10 / 15). The first
+valid ones per region in candidate (strength) order are chosen: 17 / 17 / 16, 35 of them matched to ERA5 (13 / 10 /
+12); 21 valid screens are beyond their region's quota. Against the 50 cases before the initial-state change: 37 kept,
+13 replaced; of the 37, 8 keep their peak hour, 22 are within 6 h (largest shift 42 h), and the match flag changed
+for 11. Peak months of the 50 (JCM peak): Sep 1, Oct 12, Nov 13, Dec 10, Jan 10, Feb 2, Mar 2. Findings:
+- No two of the 108 candidates share a peak time, so no case id is shared (under the earlier peak definition two
+  were; `collect_screen.load_screen` still guards against it).
+- JCM targets peak at 126-168 h, i.e. -18 to +24 h from the ERA5 peak, matched (median +6 h) and unmatched (median
+  0 h) alike (b); unmatched targets are another JCM AR, the strongest eligible one, and can be far from the ERA5 AR
+  (long lines in c). For analyses that compare with the observed AR, use `jcm_matched_era5` in
+  `output/jcm_screen/cases.json`.
+- Matching is least frequent in the central region (10 of 21 valid; west 20 of 28, east 15 of 22). All 37 invalid
+  screens have no coherent, non-relaxed North Pacific AR peaking in the accepted hours; which criterion failed is
+  not recorded in `screen.json` (it can be recovered from `records.pkl`). The stage-0 reference AR npac_2022-12-27_00
+  is among them.
 
 ## Stage 4: the cost window of targets not tracked through peak +/- 12 h (2026-11-23)
 
 Data: `screen/window_gaps.py` on each chosen case's `records.pkl`, `weights.npz` and `screen_ivt.npz`, table
-`output/jcm_screen/window_gaps.csv`; job 36302910 (`figures_s8.sbatch`), for the 50 cases of 2026-11-24.
+`output/jcm_screen/window_gaps.csv`; job 36761527 (`figures_s8.sbatch`), for the 50 cases of 2026-12-01.
 
 ### S8 `S8_window_gaps` (fig_window_gaps.py) - is the AR absent where its track has no record?
-One map per case whose target has fewer than 5 records in the JCM peak +/- 12 h (23 of 50: 14 tracks start inside the
-window, 11 of them at the peak itself; 9 end inside it, 3 at the peak): JCM |IVT| at the first 6-h time without a
+One map per case whose target has fewer than 5 records in the JCM peak +/- 12 h (24 of 50: 20 tracks start inside the
+window, 17 of them at the peak itself; 4 end inside it, 3 at the peak): JCM |IVT| at the first 6-h time without a
 target record, the IPART objects then, and the target's outline 6 h later (start) or earlier (end). Titles: the nearest
 other object by IPART's linking distance (a link needs <= 1200 km) and "core IVT", the target's edge-record core
 weights applied to |IVT| at the gap time, relative to the edge core mean.
 
 Used for: **the time window of `ivt_ar_core`** (user 2026-11-23). Findings:
-- 20 of 23 gaps have no IPART object within the linking distance: no broken track to relink. 3 have a coexisting track
-  within it (a split at the start, a merger at the end).
-- The plume is present all the same: core IVT is 0.73-1.02 (median 0.92) 6 h beyond the track, and 0.58-1.05 (median
-  0.87) 12 h beyond it for the 14 cases whose window reaches that far. The tracks start or end at IPART's detection,
-  not with the AR; which IPART criterion fails then was not determined.
-- Core IVT of 1.00-1.02 before the first record (3 cases) means the plume was as strong before IPART detected it: the "peak"
-  of those tracks is their first detection, not necessarily the AR's strongest time.
-- npac_2016-11-28_06 and _12 (compact maxima near Japan, apparently one event) are not classic AR shapes; flag them
-  when classifying cases.
+- 21 of 24 gaps have no IPART object within the linking distance: no broken track to relink. 2 have a coexisting track
+  within it (833 and 930 km) and 1 an unlinked track (npac_2021-10-01_00, 1081 km).
+- The plume is present all the same: core IVT is 0.78-1.02 (median 0.91) 6 h beyond the track, and 0.59-0.99 (median
+  0.78) 12 h beyond it for the 20 cases whose window reaches that far. The tracks start or end at IPART's detection,
+  not with the AR; for the missing records inside tracked windows see the detection table below.
+- With 17 tracks first detected at their peak, the "peak" of those is the strongest time among the object's records,
+  not necessarily the AR's strongest time (S10: 13 of them have more excess 12 h earlier).
+- npac_2016-11-28_06 and _12 (compact maxima near Japan, apparently one event) are both still cases and are not
+  classic AR shapes; flag them when classifying cases.
 
 ## Detection, cyclones and the cost window (2026-11-24)
 
 No figure for the first three items; their tables are the record.
 
-**Where IPART loses the target** (`screen/diagnose_detection.py`, jobs 36216061 and 36302908,
-`output/jcm_screen/detection_diag.csv`; the 50 cases of 2026-11-24). Of 250 window times (50 cases x 5), 37 have no
-target record: 29 because the THR anomaly region holding the plume exceeds `max_area` (1e7 km2) and is discarded
-whole, 6 because the plume is in another track, 2 a dropped track. The paper's isoperimetric-quotient, strict L/W and maximum-length filters (absent from v3.6.1)
-would remove none of the 50 targets at their peak (Q 0.18-0.60, L/W >= 2.5).
+**Where IPART loses the target** (`screen/diagnose_detection.py`, job 36761526,
+`output/jcm_screen/detection_diag.csv`; the 50 cases of 2026-12-01). Of 250 window times (50 cases x 5), 44 have no
+target record: 28 because the THR anomaly region holding the plume exceeds `max_area` (1e7 km2) and is discarded
+whole, 12 because the plume is in another track, 4 a dropped track. The paper's isoperimetric-quotient, strict L/W and maximum-length filters (absent from v3.6.1)
+were not re-evaluated on these cases (at the peak: Q 0.13-0.71, L/W >= 2.8).
 
 **IPART's `single_dome`** does not work on current libraries and takes 1.3-2.2 h per T255 screen on the tested ones
 (SAFARI-AR-tools LESSONS_LEARNED.md); dropped (user 2026-11-24: the slow-down is not worth it). Its test scripts were
 removed; the 50-case run in IPART's tested library versions was not completed.
 
-**TempestExtremes against IPART** (`screen/tempest_compare.py`, jobs 36280179, 36280831 and 36302909,
-`output/jcm_screen/tempest_compare.csv`; the 50 cases of 2026-11-24). DetectBlobs (v2.4.2, Laplacian recipe) tags an object over the IPART target
-at 250 of 250 window times, including the 37 without an IPART record; none exceeds 1e7 km2 (largest 6.6e6). At the peak it covers
-25-86% (median 64%) of the IPART object and lies inside it (median 100% of its area); L/W 2.9-9.9. On the 50 cases
+**TempestExtremes against IPART** (`screen/tempest_compare.py`, jobs 36280179, 36280831 and 36302909; the 50 cases
+of 2026-11-24, not rerun for the cases of 2026-12-01; its table `tempest_compare.csv` is in git history, last in
+commit 12c2931). DetectBlobs (v2.4.2, Laplacian recipe) tagged an object over the IPART target
+at 250 of 250 window times, including the 37 without an IPART record; none exceeded 1e7 km2 (largest 6.6e6). At the peak it covered
+25-86% (median 64%) of the IPART object and lay inside it (median 100% of its area); L/W 2.9-9.9. On the 50 cases
 of 2026-11-21 it did not separate the 8 cyclone-related objects (all 8 were tagged as ARs).
 
 **Tropical cyclones near the ERA5 ARs** (first pass: job 36280014 on the 99 candidates of 2026-11-21; IBTrACS v04r01,
@@ -263,7 +263,7 @@ in `cases.json` flags which cases are consistent with ERA5, for analyses that co
 
 ### The AR-following cost: 6 h at the peak (user 2026-11-24)
 The cost is to be composite-able and AR-relative, and must not depend on IPART tracking the target through a 24-h
-window (S8: 23 of 50 targets are not tracked through it; 29 of the 37 missing records are IPART's `max_area` discarding
+window (S8: 24 of 50 targets are not tracked through it; 28 of the 44 missing records are IPART's `max_area` discarding
 a merged region). Agreed: a measure of |IVT| over the AR's strongest part at the peak, re-evaluated in each run, over
 6 h. 6 h because (S9) it behaves like the instantaneous cost (cosine 0.87-0.98 against 1 h) with no added small-scale
 content, it is the detection cadence, and it does not rest on a single model step.
@@ -311,7 +311,7 @@ J1, A and the two terms are saved from every run (free), so intensity and extent
 
 **Properties to keep in mind when reading results.**
 - Relative changes are larger than for the core mean, since c is subtracted: a uniform 1 % strengthening changes J by
-  about 0.01 J1, roughly 4 % of J at the median of the screens (J1 ~ 995, J ~ 249 kg m-1 s-1). Report responses in
+  about 0.01 J1, roughly 4 % of J at the median of the screens (J1 ~ 1036, J ~ 258 kg m-1 s-1). Report responses in
   absolute units or relative to J1.
 - Cells just below c have no first-order weight; a finite perturbation adds area once they cross c. This shows up as
   nonlinearity, identified by the extent term.
@@ -319,41 +319,42 @@ J1, A and the two terms are saved from every run (free), so intensity and extent
   flagged by a large dA in a perturbation run).
 - J combines intensity and extent. The core mean J1 is the purer intensity measure and is kept as a diagnostic.
 
-**Implementation** (not yet run on a GPU; `jcm/README.md`). `ar_tools.cost.level_set_core`, `core_integrals`;
+**Implementation** (adjoint run on a GPU for one case, job 36761529, npac_2013-01-14_18: forecast core means equal
+the screen's to 5e-10 and the forecast J equals the sweep's, 400.1218 kg m-1 s-1; perturbation runs pending;
+`jcm/README.md`). `ar_tools.cost.level_set_core`, `core_integrals`;
 `jcm/ar_core_cost.py` (window, base cores, weights, re-evaluation); `jcm/run_ar_peak.py` (cost `ivt_ar_excess`: cores
 from its hourly |IVT|, adjoint on the base cores); `jcm/fpv_perturb.py` (each run's cost on its own cores; the
 base-core value, area ratio and core mean saved per step). The earlier frozen straightened-core cost `ivt_ar_core`
 and its window test (S9) are in git history (commit bbd6431).
 
 ### S10 `S10_level_set` (fig_level_set.py) - is the level-set core a usable, AR-following region?
-`screen/level_set.py` on each chosen case's `weights.npz` and `screen_ivt.npz` (6-hourly), table
-`output/jcm_screen/level_set.csv`; `figures_s10.sbatch` (job 36339293, 2026-11-25). The threshold c is fixed from
-the screen's peak time and the core is followed outward from it, 6 h at a time, by largest shared area.
+`screen/level_set.py` on each chosen case's `peak.npz`, `weights.npz` and `screen_ivt.npz` (6-hourly), table
+`output/jcm_screen/level_set.csv`; `figures_s10.sbatch` (job 36761528, 2026-12-03: the 50 cases of 2026-12-01, the
+one peak definition). The threshold, peak and peak core are the screen's; the core is followed outward from the
+peak, 6 h at a time, by largest shared area.
 (a) Level-set core area against the straightened IPART core's footprint. (b) Share of the peak core's area still
 covered by the followed core, by time relative to the peak. (c) Followed excess relative to the peak's.
 
 Used for: **accepting the level-set core** (user 2026-11-24/25). Findings, 50 cases:
-- The core lies inside the IPART core footprint (>= 97 % of its area in every case): it does not leak into the
-  tropics or a neighbouring system. Area 0.14-2.35e6 km2 (median 1.05e6, about a third of the footprint); c 250-1404
-  (median 753), core mean 336-1814 (median 995), excess 86-505 (median 249) kg m-1 s-1.
-- The core moves by about half its own area in 6 h (overlap with the peak core: median 0.57 at -6 h, 0.58 at +6 h,
-  range 0.13-0.83 / 0-0.84; median 0.34 / 0.28 at -/+ 12 h), so a region frozen at the peak loses the AR within the
-  6-h window: the reason to follow it hourly.
-- Followed excess relative to the peak's: median 0.80 / 0.96 / 0.86 / 0.72 at -12 / -6 / +6 / +12 h. The excess is
-  largest at IPART's peak in 13 of the 50 cases (at -12 / -6 / 0 / +6 / +12 h: 11 / 10 / 13 / 9 / 7); within
-  +/- 6 h only: 19 / 17 / 14. The largest excess exceeds the peak's by more than 10 % in 25 cases and by more than
-  20 % in 17. Cases matched to ERA5 have it at 0 h more often (11 of 29) than unmatched ones (2 of 21).
-- Mergers: npac_2014-10-12_12 at +12 h has 23 times the peak's excess on 8.3 times the area (the followed region
-  joins a neighbouring one above c; it sets the range of panel c). A "time of largest excess" rule would need a
-  guard against this.
-- Cases to look at: npac_2022-10-17_12 (c = 1404 with a core of only 0.14e6 km2: a JCM cyclone?) and
-  npac_2015-10-20_18 (nothing above c continues the core at +6 h, and its excess is 2.1 / 3.2 times the peak's at
-  -6 / -12 h, so IPART's peak is late in this AR's life; the adjoint run stops with an error if the core is lost
-  within its hourly +/- 3 h).
+- The core lies inside the IPART core footprint (>= 92 % of its area in every case, median 100 %): it does not leak
+  into the tropics or a neighbouring system. Area 0.21-1.96e6 km2 (median 1.02e6, 0.28 of the footprint); c 475-1982
+  (median 777), core mean 610-2722 (median 1036), excess 135-740 (median 258) kg m-1 s-1.
+- The core moves by about half its own area in 6 h (overlap with the peak core: median 0.54 at -6 h, 0.49 at +6 h,
+  range 0.22-0.87 / 0.11-0.87; median 0.23 / 0.16 at -/+ 12 h), so a region frozen at the peak loses the AR within
+  the 6-h window: the reason to follow it hourly. No core is lost within +/- 6 h; 8 cases lose it by -12 or +12 h.
+- Followed excess relative to the peak's: median 0.76 / 0.93 / 0.88 / 0.73 at -12 / -6 / +6 / +12 h. It is largest
+  at the peak in 34 of the 50 cases (at -12 / 0 / +6 / +12 h: 13 / 34 / 1 / 2); matched to ERA5: 25 of 35, unmatched:
+  9 of 15. All 13 cases with more excess at -12 h are tracks whose first record is the peak (S8): the region above c
+  exists before IPART identifies the object, and the peak is searched over the object's records only
+  (`peak_at_track_end`, 20 of 50). The largest followed excess exceeds the peak's by more than 10 % in 14 cases and
+  by more than 20 % in 11; in 6 it is 1.6-2.7 times the peak's at -12 h, on 1.3-1.7 times the area.
+- Mergers: none of the 23-fold kind seen with the earlier suite (npac_2014-10-12_12, no longer a case).
+- Cases to look at: npac_2021-10-01_00 (c = 1982) and npac_2012-10-18_00 (c = 1558), with cores of only 0.23e6 and
+  0.21e6 km2: JCM cyclones?
 
-S10 as committed (67af1c6) used IPART's peak time and the threshold from that time. It is what showed that IPART's
-peak is not the cost's peak, and it is superseded by the definition below (`screen/level_set.py` now reads the
-screen's own threshold, peak and core; rerun pending).
+S10 as first committed (67af1c6) used IPART's peak time and the threshold from that time (largest excess at IPART's
+peak in only 13 of 50 cases). It is what showed that IPART's peak is not the cost's peak, and it is superseded by the
+definition below; the numbers above are from that definition.
 
 ### One peak definition for ERA5 and JCM (user 2026-11-25)
 **Decision** (user: "if the cost doesn't need to depend on IPART the way we have designed it, then i don't want it
@@ -384,17 +385,17 @@ J), validity (t* at 123-168 h), and the cost's threshold, peak hour and peak cor
   (`peak_at_track_end`), not moved: outside its records the object is not identified.
 - The maximum is taken inside the object's mask; the core may extend beyond the mask (`peak_core_inside_mask`).
 
-**Consequences.** Stage 1 (candidates) and stage 3 (targets, validity, the 50 cases) are redone; a screen forecast is
-reused when the candidate's peak time, hence its start, is unchanged. Earlier numbers in this file (S1-S9, the 108
-candidates and 50 cases of 2026-11-24) are from the previous definition (peak = largest straightened core mean)
-until their sections are updated.
+**Consequences.** Stage 1 (candidates) and stage 3 (targets, validity, the 50 cases) were redone; stage 3 again on
+2026-12-01 with the 37-level initial state (S11). Current: S7, S8, the detection table and S10. From the previous
+definition (peak = largest straightened core mean) and not updated: S1-S6 and the 2026-11-24 histories; S9 is one
+case of the earlier suite.
 
 ### Sea-level pressure in the JCM runs, for cyclone identification later (user 2026-11-25)
 The cyclone rule vets the observed event only. The stage-4 forward runs save 6-hourly global surface pressure and
 lowest-model-level temperature, and the model orography, from which sea-level pressure can be reduced offline
 (over the ocean surface pressure is sea-level pressure), so that JCM cyclones on a target AR can be identified and
-flagged after the runs. No case is rejected on this before the adjoint runs. npac_2022-10-17_12 is the first to check
-(M0 = 2807 kg m-1 s-1 with a core of 0.14e6 km2, compact vortex-like maxima in S8).
+flagged after the runs. No case is rejected on this before the adjoint runs. npac_2021-10-01_00 and
+npac_2012-10-18_00 are the first to check (M0 = 3964 and 3115 kg m-1 s-1 with cores of 0.23e6 and 0.21e6 km2).
 
 ## S11: forecast-clock oscillation of JCM |IVT| (2026-11-30)
 
@@ -443,3 +444,70 @@ and state the bias. Not decided.
   pressure and from 2.41 to 0.29 kg m-1 s-1 in 20-60 N mean |IVT|; the 11.5 h mode from 127 to 55 Pa and 1.12 to 0.52.
   The residual 11.5 h mode is not explained.
 - Figure S11 shows the old initial state.
+
+**Update, 2026-12-04: the 108 screens redone with the 37-level initial state, and two checks of what is left.**
+- Second probe case (npac_2019-12-28_12, job 36770672; `compare_probe.py`, first 96 h): the 18.8 h mode falls from 106
+  to 13 Pa in equatorial zonal-mean pressure and from 2.83 to 0.18 kg m-1 s-1 in 20-60 N mean |IVT|; the 11.5 h mode
+  from 130 to 45 Pa and 1.46 to 0.56. Both cases agree: about 90 % of the 18.8 h mode and 55-65 % of the 11.5 h mode
+  are removed.
+- The signature by which it was found is gone: valid targets of the new 108 screens peak at 126 / 132 / 138 / 144 /
+  150 / 156 / 162 / 168 h in 8 / 7 / 8 / 8 / 11 / 14 / 7 / 8 cases (before: none at 132 h, 10 at 126 h, 19 at 138 h).
+- Does the 6-hourly pick resolve the cost's peak (`hourly_peak.py`: the screen's peak core followed hourly through
+  the probe forecast, which repeats the screen: excess at the peak equal to 4 digits)? Hourly maximum of the excess
+  integral 2 h (npac_2014-12-18_00) and 4 h (npac_2019-12-28_12) before the 6-hourly peak, 2.3 % and 2.5 % above it;
+  the hourly series departs from the interpolated 6-hourly records by 1.5 % and 2.7 % rms (largest 3.5 % and 6.4 %)
+  of the peak excess. Two cases; the part of this due to the residual 11.5 h mode was not separated from the AR's
+  own evolution.
+
+## Adjoint against perturbation runs under `ivt_ar_excess` (2026-12-04 to 2026-12-06)
+
+No figure; the tables are the record (`jcm/output/fpv_ar_core/<case>/B_L<lead>_<slab>*.json`).
+
+**Use.** Decide which leads of the suite are usable, and whether the cost or the test pattern limits them.
+
+**Runs.** Four cases: npac_2013-01-14_18 (west, screen J 405), npac_2022-02-01_00 (central, 362), npac_2014-11-24_00
+(west, 259), npac_2021-11-30_00 (east, 154; the 3rd weakest), chosen to span strength and regions without the two
+compact cores and without tracks that start or end at the peak. Adjoint: jobs 36761529, 36843162; perturbation runs
+36761530, 36843163 (`fpv_perturb.py`: ocean temperature +/- a g_hat, a = 0.05, 0.15, 0.5, 1.5 K, g_hat the
+sensitivity per unit volume scaled to a unit maximum on the wet cells of 140-250 E, 10-65 N; slabs 0-10 m and
+0-51 m; leads 24, 72, 120 h). rho = antisymmetric response / adjoint prediction.
+
+**Checks that pass in all four.** Forecast core means equal the screen's to 2e-9; J of forecast, sweep and every
+perturbation task's base run agree to all printed digits (H200 2g slice against the RTX PRO 6000); zero perturbation
+bit-identical.
+
+**rho, 0-51 m slab, a = 0.05 / 0.15 / 0.5 / 1.5 K** (cases in the order above):
+- 24 h: 0.98 1.01 1.04 0.93 | 0.94 0.97 1.00 0.96 | 0.90 0.96 0.93 0.92 | 0.80 0.94 1.01 0.96
+- 72 h: 0.87 0.71 0.52 0.39 | 1.18 1.13 0.97 0.59 | 0.60 0.77 0.81 0.47 | 0.43 0.64 0.45 0.21
+- 120 h: -0.02 -0.04 -0.05 -0.01 | 0.76 -0.03 0.08 0.05 | 0.40 0.51 0.14 0.10 | -0.20 -0.15 0.17 0.18
+The 0-10 m slab is 10-35 % above the prediction at 24 h in every case (not explained) and like the 0-51 m slab
+otherwise. For comparison, the 19 lead144 cases of SAFARI-DA (`ivt_peak`, earlier initial state): median rho at
+0.15 K 0.99 (24 h), 0.97 (72 h), 0.58 (120 h; 3 of 19 below 0.25 at 0.05 K).
+
+**The following core is not what limits agreement.** The same runs save the cost on the frozen base cores (a fixed
+linear weighting of |IVT| with the same gradient). Its rho equals the cost's within 0.05 nearly everywhere in the
+three stronger cases, and its symmetric part is larger at 72 and 120 h in most entries. In the weak case the two
+differ at small amplitude (72 h, 0-10 m, 0.05 K: -1.38 against 0.76; core area changes by up to 17 %): not explained.
+
+**The gradient becomes large, rough and remote with lead** (0-10 m layer, the four cases): its rms is 8-12 times the
+24-h one at 72 h and 140-300 times at 120 h; the share of its variance removed by a 3 x 3 cell mean rises from
+0.07-0.15 to 0.2-0.4; the share of its square inside the perturbation box falls to 0.03-0.17 at 120 h, with maxima
+in the tropics or far western Pacific. The unit pattern then has 2-35 cells above 0.5 K at 120 h.
+
+**Smoothed pattern, same box** (jobs 36948839-40; `fpv_common.smooth`: Gaussian of great-circle distance, standard
+deviation 0.5 R and 1.0 R, R = sqrt(A0 / pi) of the case's base core: 613, ~580, 475, 790 km; 0-51 m slab).
+rho at sigma = R:
+- 24 h: 0.96 0.99 0.95 0.79 | 1.17 1.10 1.05 0.92 | 0.95 0.91 0.88 0.88 | 0.55 0.59 0.65 0.74
+- 72 h: 0.89 0.84 0.82 0.80 | 1.11 0.93 1.21 1.05 | 0.78 0.74 0.74 0.56 | 0.87 0.69 0.76 0.72
+- 120 h: 1.13 0.04 -0.04 -0.04 | 0.43 0.33 0.28 0.01 | 0.63 0.41 0.12 0.04 | 0.22 0.45 0.68 0.35
+72 h is recovered (0.7-1.2, nearly flat in amplitude in three cases); 120 h is not; at 24 h the weak case, whose
+smoothing length is the largest, falls to 0.55-0.74. sigma = 0.5 R lies between the unsmoothed and sigma = R results.
+
+**Decisions (user, 2026-12-06).** Keep `ivt_ar_excess` and its 6-h window for now (a 12-h window was considered and
+set aside). Next test: patterns over the whole ocean, smoothed with fixed lengths of 400 km (about four ocean grid
+lengths, the smallest structure the 1-degree ocean represents [citation to insert: effective resolution]) and 1000
+km (the atmospheric Rossby radius of deformation, N H / f in midlatitudes and sqrt(c / beta) at the equator, both of
+order 1000 km for the first baroclinic mode [citation to insert]; nominal values, not computed from the runs), and
+split into the tropics, |lat| <= 15 degrees (user), and the rest (`fpv_common.band_pattern`); 0-51 m slab, leads 72
+and 120 h. Proposed criterion, not yet confirmed by the user: a lead is usable if rho is within 0.5-1.5 at 0.15 and
+0.5 K in at least three of the four cases.

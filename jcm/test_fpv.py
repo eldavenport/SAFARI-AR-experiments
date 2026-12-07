@@ -86,6 +86,57 @@ def test_pattern_scaling_and_support():
     assert f.predicted(g, d) > 0          # steepest ascent: positive inner product with g
 
 
+def test_smoothed_pattern():
+    lon, lat = np.arange(0.0, 40.0, 2.0), np.arange(-10.0, 12.0, 2.0)
+    area = np.cos(np.deg2rad(lat))[None, :] * np.ones((lon.size, 1))
+    wet = np.ones((lon.size, lat.size, 2), bool)
+    wet[3, 4, 0] = False
+    keep = wet.copy()
+    sigma = np.deg2rad(4.0)
+    # a constant stays constant on the kept cells, zero elsewhere
+    s = f.smooth(np.where(keep, 3.0, 0.0), keep, area, lon, lat, sigma)
+    np.testing.assert_allclose(s[keep], 3.0)
+    assert s[3, 4, 0] == 0.0
+    # one cell spreads as the area-weighted, normalized Gaussian of great-circle distance (haversine form here)
+    def arc(i, j):
+        dx, y0, y = np.deg2rad(lon - lon[i])[:, None], np.deg2rad(lat[j]), np.deg2rad(lat)[None, :]
+        h = np.sin((y - y0) / 2) ** 2 + np.cos(y0) * np.cos(y) * np.sin(dx / 2) ** 2
+        return 2 * np.arcsin(np.sqrt(h))
+
+    d = np.zeros(keep.shape)
+    d[10, 5, 1] = 1.0
+    s = f.smooth(d, keep, area, lon, lat, sigma)[..., 1]
+    for i, j in ((10, 5), (12, 5), (9, 8)):
+        k = np.exp(-0.5 * (arc(i, j) / sigma) ** 2)
+        assert s[i, j] == pytest.approx(k[10, 5] * area[10, 5] / (k * area).sum())
+    np.testing.assert_allclose(f.smooth(d, keep, area, lon, lat, sigma, chunk=7)[..., 1], s, rtol=1e-13)   # chunking
+    # band patterns: disjoint parts of one smoothed field, each scaled to a unit maximum
+    lat2 = np.arange(-30.0, 32.0, 4.0)
+    area2 = np.cos(np.deg2rad(lat2))[None, :] * np.ones((lon.size, 1))
+    wet2 = np.ones((lon.size, lat2.size, 2), bool)
+    g2 = np.random.default_rng(3).standard_normal(wet2.shape)
+    dz2 = np.array([10.0, 12.0])
+    b = {n: f.band_pattern(g2, area2, dz2, wet2, 1, lon, lat2, sigma, n) for n in f.BANDS}
+    tropics = np.abs(lat2) <= f.TROPICS_LAT
+    assert not b["tropics"][:, ~tropics].any() and not b["extratropics"][:, tropics].any()
+    for n in f.BANDS:
+        assert np.abs(b[n]).max() == pytest.approx(1.0) and not b[n][..., 1].any()
+    for n, rows in (("tropics", tropics), ("extratropics", ~tropics)):   # proportional to the global pattern on its band
+        ratio = b[n][:, rows, 0] / b["global"][:, rows, 0]
+        np.testing.assert_allclose(ratio, ratio.flat[0], rtol=1e-10)
+    # pattern: unit maximum, support unchanged, smoother than the unsmoothed one, prediction = <g, pattern>
+    rng = np.random.default_rng(2)
+    g = rng.standard_normal(keep.shape)
+    region = np.ones(area.shape, bool)
+    region[:2] = False
+    p0 = f.pattern(g, area, np.array([10.0, 12.0]), wet, region, 1, 1.0)
+    p1 = f.pattern(g, area, np.array([10.0, 12.0]), wet, region, 1, 1.0, lon, lat, sigma)
+    assert np.abs(p1).max() == pytest.approx(1.0)
+    assert not p1[..., 1].any() and not p1[~wet].any() and not p1[~region].any()
+    rough = lambda p: np.abs(np.diff(p[2:, :, 0], axis=0)).mean() / np.abs(p[2:, :, 0]).mean()  # noqa: E731
+    assert rough(p1) < 0.5 * rough(p0)
+
+
 def test_ladder_metrics_on_a_quadratic():
     a, lin, quad, J0 = 0.3, 2.0, 5.0, 10.0
     J = lambda s: J0 + lin * s * a + quad * (s * a) ** 2  # noqa: E731

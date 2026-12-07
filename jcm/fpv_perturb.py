@@ -56,6 +56,13 @@ def main() -> None:
     from t255_common import AR_SUITE, COUPLING_HOURS, EXPERIMENT, NORTH_PACIFIC_EXTENT
 
     ar_core = EXPERIMENT == "ar_core"
+    # ar_core only. T255_FPV_SMOOTH: "" (stage A's pattern), a multiple of the core's equivalent radius (pattern
+    # inside the North Pacific box) or "<length>km" with T255_FPV_BAND in fpv_common.BANDS (whole ocean)
+    SMOOTH, BAND = os.environ.get("T255_FPV_SMOOTH", ""), os.environ.get("T255_FPV_BAND", "")
+    if SMOOTH and not ar_core:
+        raise SystemExit("T255_FPV_SMOOTH is for T255_EXPERIMENT=ar_core")
+    if SMOOTH.endswith("km") != (BAND in f.BANDS) or (BAND and BAND not in f.BANDS):
+        raise SystemExit(f"T255_FPV_BAND (one of {f.BANDS}) goes with T255_FPV_SMOOTH=<length>km, and only with it")
     if ar_core:   # the AR-centric suite: run_ar_peak.sbatch ar_core's results (ar_core_cost.RESULTS)
         from ar_core_cost import RESULTS
         z = np.load(RESULTS / case / "results.npz")
@@ -103,6 +110,21 @@ def main() -> None:
         core_w_j, core_offset_j, core_row_j = jnp.asarray(core_w), jnp.asarray(core_offset), jnp.asarray(core_row)
         spatial = lambda k: core_w_j[core_row_j[k]]   # noqa: E731
         offset = lambda k: core_offset_j[core_row_j[k]]   # noqa: E731
+        if SMOOTH:   # smoothed-pattern tests (user, 2026-12-06); dJ_pred stays <g, pattern>
+            from ar_tools.straighten import EARTH_RADIUS_KM
+            gradient = np.asarray(a_file[f"gradient_{lead}"], float)
+            n_slab = summary_a["slabs"][slab_name]["layers"]
+            if SMOOTH.endswith("km"):   # a fixed length over the whole ocean, kept on a latitude band
+                sigma_km = float(SMOOTH[:-2])
+                unit = f.band_pattern(gradient, a_file["area"], a_file["dz"], a_file["wet"], n_slab,
+                                      a_file["lon_ocn"], a_file["lat_ocn"], sigma_km / EARTH_RADIUS_KM, BAND)
+            else:                       # a multiple of the base core's equivalent radius, inside the North Pacific box
+                sigma_km = float(SMOOTH) * np.sqrt(base_area / np.pi)
+                unit = f.pattern(gradient, a_file["area"], a_file["dz"], a_file["wet"], a_file["region"], n_slab,
+                                 1.0, a_file["lon_ocn"], a_file["lat_ocn"], sigma_km / EARTH_RADIUS_KM)
+            dJ_per_K = f.predicted(gradient, unit)
+            print(f"smoothed pattern: sigma {sigma_km:.0f} km ({SMOOTH}{', ' + BAND if BAND else ''}); dJ_pred per K "
+                  f"{dJ_per_K:.4g}; cells > 0.5 K: {int((np.abs(unit) > 0.5).sum())}", flush=True)
     else:
         w = z["peak_mask"] * np.polynomial.legendre.leggauss(z["lat_atm"].size)[1][None, :]   # run_ar_peak, step 3
         w_j = jnp.asarray(w / w.sum())
@@ -194,19 +216,19 @@ def main() -> None:
     ladder = [dict(a=a, **f.ladder_metrics(J0, runs[(a, 1)], runs[(a, -1)], a * dJ_per_K)) for a in f.AMPLITUDES_K]
     out = dict(case=case, lead=lead, lead_h=info["lead_h"], step=k_p, slab=slab_name, task=args.task,
                job=os.environ.get("SLURM_JOB_ID"), device=jax.devices()[0].device_kind, J0=J0, J0_stage_A=J0_stage_A,
-               dJ_pred_per_K=dJ_per_K, ladder=ladder,
+               dJ_pred_per_K=dJ_per_K, smooth=SMOOTH or None, band=BAND or None, ladder=ladder,
                scaling_slope=f.scaling_slope(f.AMPLITUDES_K, [r["dJ_A"] for r in ladder]),
                field_hours=[(k + 1) * COUPLING_HOURS for k in keep], wall_s=time.time() - t0)
     for r in ladder:
         print(f"a {r['a']:g} K: dJ_A {r['dJ_A']:+.5g}, pred {r['dJ_pred']:+.5g}, rho {r['rho']:.3f}, "
               f"eta {r['eta']:.3f}", flush=True)
     print(f"scaling slope {out['scaling_slope']:.3f}", flush=True)
-    path = f.OUTPUT / case / f"B_L{lead}_{slab_name}"
-    np.savez(path.with_suffix(".npz"), summary=np.array(json.dumps(out)), hourly_base=hourly0,
+    path = f.OUTPUT / case / (f"B_L{lead}_{slab_name}" + (f"_smooth{SMOOTH}" if SMOOTH else "") + (f"_{BAND}" if BAND else ""))
+    np.savez(f"{path}.npz", summary=np.array(json.dumps(out)), hourly_base=hourly0,
              field_hours=np.array(out["field_hours"]), lon_atm=model.alon[ai], lat_atm=model.alat[aj],
              lon_ocn=model.olon[oi], lat_ocn=model.olat[oj], pressure_hpa=np.array(f.PRESSURE_LEVELS_HPA),
              **{f"base__{n}": x.astype(np.float32) for n, x in fields0.items()}, **arrays)
-    path.with_suffix(".json").write_text(json.dumps(out, indent=1))
+    pathlib.Path(f"{path}.json").write_text(json.dumps(out, indent=1))
     print(f"wrote {path}.npz ({out['wall_s'] / 60:.0f} min)")
     shutil.rmtree(weights_dir)
 

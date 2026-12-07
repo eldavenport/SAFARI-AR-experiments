@@ -203,3 +203,19 @@
   geopotential against ERA5's on the new state: 48 m rms (81 m before), zonal mean about 6 m at sigma >= 0.51.
 - The test code (mode_initialization, hydrostatic_adjustment, top_level_era5 and their switches) is removed; it is
   in git history up to 5d82d1b. All screens, targets and the 50 cases made before this are from the old initial state.
+
+## Stage 4 on a GPU: adjoint against perturbation runs (2026-12-04 to 2026-12-06)
+
+- `ivt_ar_excess` runs end to end (adjoint ~35 min on the RTX PRO 6000; six perturbation tasks 7-25 min each on the
+  H200 2g slice, whose base J equals the adjoint run's). Results and tables: supporting_info/README.md, last section.
+- Poor rho at long lead was not the cost's moving region: the frozen-base-core value, saved by every perturbation
+  run (`excess_*__frozen`), gives the same rho. Check that before changing a cost.
+- The unit pattern is the gradient scaled to its maximum, so a spiky gradient makes a near-point perturbation (2-35
+  cells above half amplitude at 120 h). Smoothing the pattern (prediction still <g, pattern>) recovered 72 h; the
+  North Pacific box holds only 3-17 % of the squared 120-h surface sensitivity.
+- The perturbation box is `NORTH_PACIFIC_EXTENT`, a plotting extent inherited from the notebook; it was never chosen
+  as a perturbation region.
+- `pathlib.Path.with_suffix` on a name with a dot in it (`..._smooth0.5`) replaces ".5": results were written as
+  `..._smooth0.npz`. Build such names with an f-string.
+- A statement to avoid repeating: the excess cost is not "more nonlinear"; subtracting c changes the scale of
+  relative responses, and the antisymmetric response is the same as the frozen core's.

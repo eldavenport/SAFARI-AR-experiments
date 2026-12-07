@@ -2,43 +2,11 @@
  "case": "npac_2022-01-13_00",
  "era5_region": "central",
  "era5_peak_ivt": 415.828763683112,
- "n_nh_tracks": 17,
- "valid": true,
- "n_eligible": 2,
- "matched_track": null,
- "match_distance_km": 1267.3660360027973,
+ "n_nh_tracks": 18,
+ "valid": false,
+ "n_eligible": 0,
+ "matched_track": 19,
+ "match_distance_km": 1019.6352980173643,
  "matched_track_eligible": false,
- "matched_era5": false,
- "target_track": 15,
- "peak_hour": 126.0,
- "peak_time": "2022-01-12 06:00:00",
- "peak_lat": 28.790610569312193,
- "peak_lon": 145.78125,
- "peak_j": 202.00939467238376,
- "peak_threshold": 643.0241850999163,
- "peak_core_area_km2": 1819132.2502386929,
- "peak_object_max": 1235.8086006249125,
- "peak_core_inside_mask": 1.0,
- "peak_at_track_end": true,
- "window_j_core": [
-  580.2508434012905,
-  574.4655807635888,
-  614.5779231944435
- ],
- "window_j_whole": [
-  525.9171207702034,
-  483.3794614001387,
-  483.2347518762191
- ],
- "window_hours": [
-  126.0,
-  132.0,
-  138.0
- ],
- "mid_lon_window": 150.65960958321793,
- "mid_lat_window": 28.357035172101984,
- "jcm_region": "west",
- "hours_since_genesis": 0.0,
- "length_km": 4971.312563887239,
- "max_excess_km": 183.41609049378286
+ "reason": "no eligible North Pacific AR peaking at hours 123-168"
 }
