@@ -228,3 +228,17 @@
   6000 started one at a time for half a day and then four at a time. Python files are read when a task starts, so a
   fix made while tasks are pending applies to them without resubmitting.
 - Do not `pkill -f <pattern>` from a shell whose own command line contains the pattern: it kills itself (exit 144).
+
+## Review of 2026-12-08 (`review/REVIEW.md`, figures by `review/make_figures.py`)
+- The valid adjoint lead is shorter here than in SAFARI-DA's lead144 suite (72 h and smoothed patterns only, against
+  72 h unsmoothed and a median 0.58 at 120 h). Five things changed together (cost window 24 -> 6 h, cost region, case
+  population, 37-level initial state, upstream stack) and no run separates them; do not attribute it to the cost
+  before running SAFARI-DA's `ivt_peak` on the same cases.
+- Plotting the 50 targets side by side showed two compact vortices (`npac_2021-10-01_00`, `npac_2012-10-18_00`) that
+  the screen's numbers did not flag: the cyclone rule covers ERA5 objects only, and an unmatched JCM target can be the
+  model's own cyclone. Look at every case's map before trusting a selection table.
+- `jcm_peak_lon/lat` is not always inside the core (`npac_2021-10-07_18`); frame per-case panels on the core mask.
+- matplotlib: with `layout="constrained"`, put all axes of a figure on one gridspec; mixing `add_subplot(2, 4, k)` and
+  `add_subplot(2, 1, 2)` overlaps the rows. IPART outlines crossing 0/360 need a NaN at the seam or they draw across
+  the map.
+- A shell line `python patch.py; sbatch job` submits even when the patch fails; chain with `&&`.
