@@ -140,17 +140,57 @@ What the evidence does say:
 1. With this cost, the usable adjoint lead is 72 h, for patterns smoothed at about 1000 km, and the validated
    signal is extratropical. Sensitivities at 120 h, and tropical sensitivities beyond 72 h, should not be
    interpreted.
-2. The priority is the longest valid lead, not this cost. The cost is the cheapest of the five changes to test:
-   run SAFARI-DA's `ivt_peak` (24-h window, 500-km disc centred on the core; still in `jcm/run_ar_peak.py:87`) on
-   the same four cases with the same initial state and stack. If 120 h recovers toward 0.6, the window and region
-   are the cause and the suite should use the longer window; if not, the cause is the cases, state or stack, and
-   the cost can stay.
+2. **The cost is not the cause (tested 2026-12-08).** SAFARI-DA's `ivt_peak` (24-h window, 500-km disc about the
+   core's |IVT| maximum; `T255_AR_COST=ivt_peak`) on the same four cases, initial state and stack gives, at 0.15 K
+   with the unsmoothed box pattern: 24 h 1.03, 1.05, 0.82, 1.07; 72 h 0.89, 1.17, 0.65, 0.43; 120 h 0.22, 0.18,
+   0.17, 0.11 (jobs 37181067, 37181068; `jcm/output/fpv_ar_core_ivt_peak`). 120 h fails in all four cases, as with
+   `ivt_ar_excess`; the cause is therefore among the cases, the initial state and the stack. One difference in
+   character: with `ivt_peak`, $\rho$ at 120 h is 0.33-0.57 at 0.05 K and falls with amplitude, which is
+   finite-amplitude saturation with a linear range below 0.05 K; with `ivt_ar_excess` it is near zero already at
+   0.05 K in three cases. The cost choice can rest on interpretability, not on lead.
 3. For the ocean-to-atmosphere pathway, the perturbation runs are the primary evidence and the adjoint selects
    where to perturb. The response fields are saved only over 140–250° E, 10–65° N; a pathway study needs them
    globally (a change to `fpv_perturb.py` output, not to the experiment).
 
-## 4. Not established
-- The cause of the shorter lead (section 3 lists hypotheses only).
+## 4. What is valid where, and how the set-ups differ
+
+$\rho$ at 0.15 K, 0-51 m slab; "valid" means $\rho$ within about 0.3 of 1 in most cases. No null ensemble exists,
+so the tolerance is a judgement, not a test.
+
+| configuration | pattern and region | 24 h | 72 h | 120 h |
+|---|---|---|---|---|
+| **A.** SAFARI-DA lead144 (19 cases) | box 140-250 E, 10-65 N, unsmoothed | valid (median 0.99) | valid (0.97) | mixed (0.58; 3 of 19 below 0.25) |
+| A | tropics, west of 140 E | not tested | not tested | not tested |
+| **B.** this repository, `ivt_ar_excess` (4 cases) | box, unsmoothed | valid (0.94-1.01) | marginal (0.64-1.13) | not valid (-0.15 to 0.51) |
+| B | whole ocean, 1000 km | not run | valid (0.79-1.29) | not valid |
+| B | extratropics (poleward of 15), 1000 km | not run | valid (0.86-1.14) | not valid (one case 0.85, three near 0) |
+| B | tropics (within 15), 1000 km | not run | valid in the 2 cases with a testable share (0.78-0.94, 1.23-1.60) | not valid (no response) |
+| **C.** this repository, `ivt_peak` (same 4 cases) | box, unsmoothed | valid (0.82-1.07) | marginal (0.43-1.17) | not valid (0.11-0.22) |
+
+Sensitivity outside the box in configuration A is predicted but unvalidated: over the 19 saved gradients the
+tropical pattern's predicted response is 0.1-0.5 of the box's at 72 h and 0.1-0.8 at 120 h (2.7 in one case); west
+of the box (100-140 E, 15-65 N) it is mostly below 0.2 at 72 h and 0.02-3.8 at 120 h. The direct test
+(`supporting_info/da_region_fpv.py`, jobs 37199807-9) failed at load: the saved states have 317 leaves and the
+current stack's state 413, so states saved before 2026-11-19 cannot be restarted on the current stack.
+
+Set-up components, for choosing among them later:
+
+| component | A: SAFARI-DA lead144 | B, C: this repository | what is known about its effect |
+|---|---|---|---|
+| atmosphere initial state | WeatherBench2 ERA5, 13 levels | ERA5, 37 levels (`jcm/t255_model.py:121`) | 37 levels remove the 18.8-h mode (106 to 13 Pa); effect on the valid lead untested |
+| upstream stack | jax-gcm `20ca89dd`, jax-esm `2ae7a1b`, Veros `f47e203` | `f3c49175`, `cf47bf0`, `1536cdf` | $J$ within 0.05 %, $\partial J/\partial\mathrm{SST}$ extrema within 6 % on one case; state layout differs; validity not retested |
+| cases | 19 eastern-Pacific landfalls (coastal peak) | 50 North Pacific ARs by IPART track, any longitude; 4 run | untested; now a leading candidate for the shorter lead |
+| start and peak | start 6 d before the ERA5 peak; JCM coastal peak | same start; peak = maximum of the tracked core's excess, 120-168 h | - |
+| cost region | 500-km disc on the peak coast cell | B: the AR's half-maximum core, re-evaluated hourly; C: 500-km disc on the core maximum | B against C: no gain in lead from the disc |
+| cost window | 24 h (peak +/- 12 h) | B: 6 h; C: 24 h | B against C: no gain in lead from 24 h |
+| perturbation pattern | box only, unsmoothed | box; box smoothed; whole ocean at 1000 km with tropical split | 1000-km smoothing makes 72 h valid in B; not tried in A or C |
+| land | prescribed climatology | prescribed climatology | same |
+| slabs, amplitudes | 0-10 m and 0-51 m; 0.05-1.5 K | same | same |
+
+## 5. Not established
+- The cause of the shorter lead: the cost window and region are excluded (section 3); cases, initial state and
+  stack remain, confounded.
+- Whether the tropical and western sensitivity of configuration A is valid at any lead.
 - The residual 11.5-h mode; the 24-h SST-slab offset; the weak case's small-amplitude behaviour.
 - A noise floor for $\rho$ (no null ensemble in either repository).
 - Citations for the 1000-km smoothing length [citation needed].

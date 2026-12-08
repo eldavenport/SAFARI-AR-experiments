@@ -242,3 +242,9 @@
   `add_subplot(2, 1, 2)` overlaps the rows. IPART outlines crossing 0/360 need a NaN at the seam or they draw across
   the map.
 - A shell line `python patch.py; sbatch job` submits even when the patch fails; chain with `&&`.
+- SAFARI-DA's `ivt_peak` on the same four cases, state and stack does not restore 120 h (rho 0.11-0.22 at 0.15 K,
+  jobs 37181067/8): the cost window and region are not why the lead is shorter. Remaining: cases, 37-level initial
+  state, stack.
+- Carries saved before SAFARI-DA's 2026-11-19 stack update do not load on the current stack (317 leaves saved, 413 in
+  the template; jobs 37199807-9 failed in about a minute). Old gradients can be validated only on the old pins
+  (jax-gcm 20ca89dd, jax-esm 2ae7a1b, Veros f47e203) or after a new adjoint run.

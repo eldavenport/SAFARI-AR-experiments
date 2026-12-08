@@ -544,3 +544,20 @@ Findings:
 - Consequence for the suite (to be confirmed by the user): leads of 24 and 72 h with whole-ocean patterns smoothed
   at 1000 km; no 120-h lead. The influence of the tropics can be quantified at 72 h, not at 120 h, with this adjoint.
 
+
+## SAFARI-DA's cost on the stage-4 cases (2026-12-08)
+`T255_AR_COST=ivt_peak` (24-h window, 500-km disc on the core maximum), unsmoothed box pattern, 0-51 m, rho at
+0.05, 0.15, 0.5, 1.5 K (jobs 37181067, 37181068; `jcm/output/fpv_ar_core_ivt_peak/*/B_L*_t050.json`):
+
+| case | 24 h | 72 h | 120 h |
+|---|---|---|---|
+| npac_2013-01-14_18 | 0.95 1.03 1.05 0.94 | 1.01 0.89 0.72 0.55 | 0.33 0.22 0.03 0.02 |
+| npac_2022-02-01_00 | 1.08 1.05 1.11 1.05 | 1.20 1.17 0.85 0.67 | 0.37 0.18 0.10 0.06 |
+| npac_2014-11-24_00 | 0.82 0.82 0.83 0.82 | 0.72 0.65 0.46 0.20 | 0.38 0.17 -0.01 0.03 |
+| npac_2021-11-30_00 | 1.10 1.07 1.07 1.02 | 0.68 0.43 0.41 0.20 | 0.57 0.11 0.28 0.07 |
+
+Use: the 24-h window and disc do not lengthen the valid lead on these cases; see review/REVIEW.md sections 3-4.
+
+`da_region_fpv.py` / `.sbatch` (SAFARI-DA's saved lead144 gradient kept on the tropics or west of the box, run by
+SAFARI-DA's own driver): pattern construction checked (box pattern reproduced), but the runs cannot start on the
+current stack (saved states have 317 leaves, the current state 413; jobs 37199807-9).
