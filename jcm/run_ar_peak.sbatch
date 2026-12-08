@@ -56,9 +56,11 @@ conda activate jcm-jem-veros
 unset LD_LIBRARY_PATH   # CUDA/cuDNN come from the jax[cuda12] wheels (run_02_t255.sbatch)
 
 test -n "${SLURM_ARRAY_TASK_ID}" || { echo "submit as an array job: sbatch --export=NONE --array=<cases>%4 $0"; exit 1; }
-if [[ "${1:-}" == ar_core ]]; then   # AR-centric suite: task i = case i of ../output/jcm_screen/cases.json (50)
+# ar_core_ivt_peak: the same cases, trajectories and peaks with SAFARI-DA's cost (ar_core_cost.py: T255_AR_COST)
+if [[ "${1:-}" == ar_core_ivt_peak ]]; then export T255_AR_COST=ivt_peak; fi
+if [[ "${1:-}" == ar_core || "${1:-}" == ar_core_ivt_peak ]]; then   # AR-centric suite: task i = case i of ../output/jcm_screen/cases.json (50)
     T255_CASE=$(python -c "import json, sys; print(json.load(open('../output/jcm_screen/cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID}")
-    export T255_CASE T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates T255_OUTPUT=../output/ar_core/${T255_CASE}
+    export T255_CASE T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates T255_OUTPUT=../output/${1}/${T255_CASE}
     export PYTHONPATH=/projects/$USER/SAFARI-AR-tools   # ar_core_cost.py: ar_tools.cost (numpy and scipy only)
 else
     export T255_AR_SUITE=output/ar_cases_peak
@@ -78,7 +80,8 @@ export PYTHONUNBUFFERED=1
 echo "host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 bash ./check_upstream.sh   # SAFARI-AR-experiments port: the env's editable upstream checkouts must be at the pins
-python -m pytest -q test_rank_ar_peaks_era5.py test_ar_landfall.py test_surface_flux_factors.py test_ar_core_cost.py
+# the unit tests check the default cost's tables (6-h window): run them without the cost switch
+T255_AR_COST= python -m pytest -q test_rank_ar_peaks_era5.py test_ar_landfall.py test_surface_flux_factors.py test_ar_core_cost.py
 if [[ "${1:-}" == lead144 ]]; then   # test_fpv.py checks the default suite's tables: run it without the experiment
     T255_EXPERIMENT= T255_AR_SUITE=output/ar_cases_peak python -m pytest -q test_fpv.py
 fi

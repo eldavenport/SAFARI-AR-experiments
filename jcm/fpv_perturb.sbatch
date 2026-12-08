@@ -52,7 +52,8 @@ export T255_AR_SUITE=output/ar_cases_peak
 if [[ "${1:-}" == lead144 ]]; then export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144; fi
 # ar_core: the AR-centric suite (plan 2026-11-20, stage 4), cases = output/jcm_screen/cases.json (fpv_common.CASES)
 # (PYTHONPATH: ar_core_cost.py imports ar_tools.cost, numpy and scipy only)
-if [[ "${1:-}" == ar_core ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
+if [[ "${1:-}" == ar_core_ivt_peak ]]; then export T255_AR_COST=ivt_peak; fi   # SAFARI-DA's cost (ar_core_cost.py)
+if [[ "${1:-}" == ar_core || "${1:-}" == ar_core_ivt_peak ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
 # Second and third arguments (ar_core only): the smoothed-pattern tests (user, 2026-12-06); the unsmoothed results stay.
 #   <m>                  Gaussian of m x the base core's equivalent radius inside the North Pacific box: B_L<h>_<slab>_smooth<m>
 #   <L>km <band>         Gaussian of L km over the whole ocean, pattern kept on global | tropics | extratropics

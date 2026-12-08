@@ -102,7 +102,7 @@ def main() -> None:
     if ar_core:
         # ivt_ar_excess. In the jitted step: run_ar_peak's integrand W_row(k) . |IVT| - b_row(k) on the base cores;
         # in run(): the cost on the run's own cores (ar_core_cost.following)
-        from ar_core_cost import excess_weights, following
+        from ar_core_cost import DISC, excess_weights, following
         cores, threshold = np.asarray(z["ar_excess_cores"]), float(z["ar_excess_threshold"])
         area, core_row = np.asarray(z["ar_excess_cell_area_km2"], float), np.asarray(z["ar_excess_step_row"])
         peak_row = int(core_row[int(round(float(summary_a["peak_hour"]) / COUPLING_HOURS)) - 1])
@@ -175,7 +175,7 @@ def main() -> None:
         for k in range(k_p, last + 1):
             carry, value, fields, ivt = step(carry, jnp.int32(k))
             hourly[k - k_p] = float(value)
-            if ar_core and weights[k] > 0:
+            if ar_core and weights[k] > 0 and not DISC:   # ivt_peak's region is fixed: the step's value stands
                 own = following(np.asarray(jax.device_get(ivt), float), cores[core_row[k]], threshold, area, base_area)
                 extra.setdefault("frozen", []).append(hourly[k - k_p])
                 for name in ("area_ratio", "core_mean"):
@@ -197,7 +197,7 @@ def main() -> None:
     print("zero perturbation: J bit-identical to the base", flush=True)
 
     runs, arrays = {}, {f"excess_base__{n}": x for n, x in extra0.items()}   # ar_core: frozen, area_ratio, core_mean
-    if ar_core and not np.allclose(extra0["frozen"], hourly0[weights[k_p:] > 0], rtol=1e-9, atol=0.0):
+    if extra0 and not np.allclose(extra0["frozen"], hourly0[weights[k_p:] > 0], rtol=1e-9, atol=0.0):
         # the base run's own cores are stage A's cores, on which the two forms of the excess are the same sum
         raise RuntimeError(f"the base run's cost on its own cores {hourly0[weights[k_p:] > 0]} differs from its "
                            f"base-core value {extra0['frozen']}: not stage A's trajectory or cores")

@@ -94,3 +94,17 @@ def test_following_keeps_a_displaced_ar_and_separates_intensity_from_extent():
     gone = following(0.3 * fields[2], cores[2], c, area, a0)
     assert gone["excess"] == 0.0 and gone["area_ratio"] == 0.0 and np.isnan(gone["core_mean"])
 
+
+
+def test_fixed_disc_is_the_area_weighted_mean():
+    """T255_AR_COST=ivt_peak: the same region at every step with c = 0 gives SAFARI-DA's ivt_peak integrand, the
+    mean of f over the mask with Gaussian-area weights (run_ar_peak.py, step 3), and no offset."""
+    alon, alat = np.arange(0.0, 360.0, 30.0), np.degrees(np.arcsin(np.polynomial.legendre.leggauss(8)[0]))
+    area = cell_area(alon, alat)
+    disc = np.zeros(area.shape, bool)
+    disc[2:5, 3:6] = True
+    f = np.random.default_rng(1).random((3,) + area.shape)
+    w, b, a0 = excess_weights(np.broadcast_to(disc, f.shape).copy(), 0.0, area, 1)
+    gauss = disc * np.polynomial.legendre.leggauss(alat.size)[1][None, :]
+    assert np.allclose((w * f).sum(axis=(1, 2)), (gauss / gauss.sum() * f).sum(axis=(1, 2)), rtol=1e-12)
+    assert np.all(b == 0.0) and np.isclose(a0, area[disc].sum())

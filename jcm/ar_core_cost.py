@@ -22,6 +22,7 @@ repeats the screen's trajectory (model_weights).
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 
 import numpy as np
@@ -29,10 +30,21 @@ import numpy as np
 from ar_tools.cost import core_integrals, gaussian_cell_area, level_set_core   # PYTHONPATH: run_ar_peak.sbatch, fpv_perturb.sbatch
 
 SCREEN = pathlib.Path(__file__).resolve().parents[1] / "output" / "jcm_screen"   # screen/collect_screen.py OUTPUT
-COST = "ivt_ar_excess"
-WINDOW_H = 6.0     # "6h window at the peak" (user, 2026-11-24; supporting_info S9)
+# T255_AR_COST=ivt_peak (user, 2026-12-08: "the cost SAFARI-DA on the same 4 cases"): SAFARI-DA's cost on this suite's
+# cases, trajectories and peaks, to separate the cost from the other changes between the suites (review/REVIEW.md,
+# section 3). Mean |IVT| over the cells within ar_landfall.MASK_RADIUS_KM of the core's |IVT| maximum at the peak
+# (SAFARI-DA centres on its peak cell), over the hourly steps in peak +/- ar_landfall.HALF_WINDOW_H. In this module's
+# terms: the same fixed region at every step ("cores") with c = 0, so W_k . f_k is the area-weighted mean and b_k = 0;
+# the region does not follow the AR (fpv_perturb.py keeps the fixed-region value).
+COSTS = ("ivt_ar_excess", "ivt_peak")
+COST = os.environ.get("T255_AR_COST") or COSTS[0]
+if COST not in COSTS:
+    raise ValueError(f"T255_AR_COST={COST!r}; choose from {COSTS}")
+DISC = COST == "ivt_peak"
+# "6h window at the peak" (user, 2026-11-24; supporting_info S9); ivt_peak: 2 x ar_landfall.HALF_WINDOW_H (12 h)
+WINDOW_H = 24.0 if DISC else 6.0
 RECORD_H = 6.0   # spacing of the IPART records = screen_forecast.SCREEN_INTERVAL_H (IPART's 6-hourly time step)
-RESULTS = SCREEN.parent / "ar_core"   # run_ar_peak's results.npz per case (run_ar_peak.sbatch ar_core: T255_OUTPUT)
+RESULTS = SCREEN.parent / ("ar_core_ivt_peak" if DISC else "ar_core")   # run_ar_peak's results.npz per case (run_ar_peak.sbatch ar_core: T255_OUTPUT)
 
 
 def screen_ids(screen: pathlib.Path = SCREEN) -> tuple[str, ...]:

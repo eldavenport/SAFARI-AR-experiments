@@ -75,7 +75,7 @@ from ar_landfall import (  # noqa: E402
     peak_window_weights, region_of, window_peak,
 )
 from ar_core_cost import (  # noqa: E402
-    WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_case, screen_peak,
+    DISC, WINDOW_H, base_cores, cell_area, excess_weights, following, model_weights, screen_case, screen_peak,
     window_steps,
 )
 from rank_ar_peaks_era5 import BANDS, PEAK_ACCEPT_H, PEAK_SEARCH_H  # noqa: E402
@@ -249,9 +249,23 @@ def main() -> None:
         # the level-set cores of the cost's steps (ar_core_cost.base_cores), seeded by the screen's core at the peak
         window_ivt = np.stack(window_ivt)
         peak_row = int(core_row[int(round(peak_h / COUPLING_HOURS)) - 1])
-        cores = base_cores(window_ivt, peak_row, screen_seed, threshold, area)
+        if DISC:
+            # ivt_peak (ar_core_cost.DISC): the fixed 500-km disc about the core's |IVT| maximum at the peak, c = 0
+            i_max, j_max = np.unravel_index(np.where(screen_seed, window_ivt[peak_row], -np.inf).argmax(),
+                                            screen_seed.shape)
+            disc = peak_mask(float(alat[j_max]), float(alon[i_max]), alon, alat)
+            cores, threshold = np.broadcast_to(disc, window_ivt.shape).copy(), 0.0
+            peak.update(disc_lat=float(alat[j_max]), disc_lon=float(alon[i_max]),
+                        disc_core_share=float((area * (disc & screen_seed)).sum() / (area * screen_seed).sum()))
+        else:
+            cores = base_cores(window_ivt, peak_row, screen_seed, threshold, area)
         core_w, core_offset, base_area = excess_weights(cores, threshold, area, peak_row)
-        core_base = [following(f_k, core_k, threshold, area, base_area) for f_k, core_k in zip(window_ivt, cores)]
+        if DISC:   # a fixed region: nothing to follow; the step's term is the disc mean
+            core_base = [dict(excess=float((w_k * f_k).sum()), area_ratio=1.0, core_mean=float((w_k * f_k).sum()))
+                         for w_k, f_k in zip(core_w, window_ivt)]
+        else:
+            core_base = [following(f_k, core_k, threshold, area, base_area)
+                         for f_k, core_k in zip(window_ivt, cores)]
         # this run's cost term at the peak step against the screen's strength J: equal on the screen's trajectory
         # (float32 rounding of the screen's saved |IVT| can move single cells across c)
         peak.update(excess_threshold=threshold, excess_base_area_km2=base_area,

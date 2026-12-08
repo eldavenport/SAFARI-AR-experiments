@@ -68,6 +68,8 @@ FIELD_AMPLITUDE_K = 0.5           # the ladder member whose fields are saved (th
 FIELD_INTERVAL_H = 6                # hours between saved perturbation fields (user, 2026-11-02)
 PRESSURE_LEVELS_HPA = (850.0, 500.0, 300.0)   # maps of Z, T, u, v, q (user, 2026-11-02: start simple)
 _SUITE = f"_{EXPERIMENT}" if EXPERIMENT in ("lead144", "ar_core") else ""   # these suites keep their own results and states
+if EXPERIMENT == "ar_core" and COST != "ivt_ar_excess":   # T255_AR_COST=ivt_peak (ar_core_cost.py): its own directories
+    _SUITE += f"_{COST}"
 OUTPUT = pathlib.Path(f"output/fpv{_SUITE}")
 # SAFARI-AR-experiments port: own scratch root, so these runs never overwrite SAFARI-DA's saved carries
 STATE_ROOT = pathlib.Path(f"/scratch/alpine/{os.environ['USER']}/safari_ar/fpv_states{_SUITE}")   # carries at the perturbation steps (large)
