@@ -516,7 +516,7 @@ ocean; user 2026-12-07: no rescaling per band), so their predictions add up to t
 **Whole-ocean patterns, 1000 km, by band** (jobs 37104726-28 on the RTX PRO 6000; 37018740 and 37104723 for the
 400-km global pattern; 0-51 m slab; the 400-km tropical and extratropical runs were dropped, user 2026-12-07).
 rho at a = 0.05 / 0.15 / 0.5 / 1.5 K, cases in the order above; [share] = the band's share of the global
-prediction; "..." = task not finished when this was written.
+prediction.
 - 72 h, global: 1.08 0.95 0.90 0.85 | 1.30 1.29 0.92 0.58 | 1.14 0.87 1.03 0.72 | 0.71 0.79 0.64 0.76
 - 72 h, extratropics [0.73, 0.77, 0.96, 0.98]: 1.15 1.05 0.85 0.85 | 1.26 1.14 0.95 0.59 | 1.04 0.90 1.06 0.71 |
   0.99 0.86 0.58 0.74
@@ -525,7 +525,7 @@ prediction; "..." = task not finished when this was written.
 - 120 h, global: -0.17 -0.06 0.12 -0.01 | 0.14 -0.06 -0.11 -0.03 | 0.07 0.06 0.01 0.02 | 0.30 -0.05 0.03 0.12
 - 120 h, tropics [0.56, 0.28, 0.95, 0.78]: 0.01 -0.01 0.10 -0.01 | 0.18 0.22 -0.01 -0.09 | 0.02 0.04 0.00 0.00 |
   -0.29 0.17 -0.01 0.02
-- 120 h, extratropics: -0.21 -0.10 0.10 -0.02 | ... | 1.91 0.85 0.24 0.04 | ...
+- 120 h, extratropics: -0.21 -0.10 0.10 -0.02 | 0.04 -0.05 -0.10 -0.02 | 1.91 0.85 0.24 0.04 | 0.73 -0.07 0.08 -0.01
 - 400 km, global: like 1000 km at 72 h at small amplitude (1.06 1.05 | 1.24 0.99 | 0.93 0.95 | 0.37 0.63 at 0.05 and
   0.15 K) with a faster fall at large amplitude; at 120 h within 0.2 of zero in the three cases run.
 - The band predictions add up to the global one exactly (same scaling); the realized tropical plus extratropical
