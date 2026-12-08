@@ -509,5 +509,38 @@ lengths, the smallest structure the 1-degree ocean represents [citation to inser
 km (the atmospheric Rossby radius of deformation, N H / f in midlatitudes and sqrt(c / beta) at the equator, both of
 order 1000 km for the first baroclinic mode [citation to insert]; nominal values, not computed from the runs), and
 split into the tropics, |lat| <= 15 degrees (user), and the rest (`fpv_common.band_pattern`); 0-51 m slab, leads 72
-and 120 h. Proposed criterion, not yet confirmed by the user: a lead is usable if rho is within 0.5-1.5 at 0.15 and
+and 120 h. The band patterns are the parts of the global pattern with its scaling (unit maximum over the whole
+ocean; user 2026-12-07: no rescaling per band), so their predictions add up to the global one. Proposed criterion, not yet confirmed by the user: a lead is usable if rho is within 0.5-1.5 at 0.15 and
 0.5 K in at least three of the four cases.
+
+**Whole-ocean patterns, 1000 km, by band** (jobs 37104726-28 on the RTX PRO 6000; 37018740 and 37104723 for the
+400-km global pattern; 0-51 m slab; the 400-km tropical and extratropical runs were dropped, user 2026-12-07).
+rho at a = 0.05 / 0.15 / 0.5 / 1.5 K, cases in the order above; [share] = the band's share of the global
+prediction; "..." = task not finished when this was written.
+- 72 h, global: 1.08 0.95 0.90 0.85 | 1.30 1.29 0.92 0.58 | 1.14 0.87 1.03 0.72 | 0.71 0.79 0.64 0.76
+- 72 h, extratropics [0.73, 0.77, 0.96, 0.98]: 1.15 1.05 0.85 0.85 | 1.26 1.14 0.95 0.59 | 1.04 0.90 1.06 0.71 |
+  0.99 0.86 0.58 0.74
+- 72 h, tropics [0.27, 0.23, 0.04, 0.02]: 0.78 0.94 0.61 0.82 | 1.60 1.46 1.35 1.23 | (prediction 1.8 and 0.6
+  kg m-1 s-1 per K in the last two cases: too small to test)
+- 120 h, global: -0.17 -0.06 0.12 -0.01 | 0.14 -0.06 -0.11 -0.03 | 0.07 0.06 0.01 0.02 | 0.30 -0.05 0.03 0.12
+- 120 h, tropics [0.56, 0.28, 0.95, 0.78]: 0.01 -0.01 0.10 -0.01 | 0.18 0.22 -0.01 -0.09 | 0.02 0.04 0.00 0.00 |
+  -0.29 0.17 -0.01 0.02
+- 120 h, extratropics: -0.21 -0.10 0.10 -0.02 | ... | 1.91 0.85 0.24 0.04 | ...
+- 400 km, global: like 1000 km at 72 h at small amplitude (1.06 1.05 | 1.24 0.99 | 0.93 0.95 | 0.37 0.63 at 0.05 and
+  0.15 K) with a faster fall at large amplitude; at 120 h within 0.2 of zero in the three cases run.
+- The band predictions add up to the global one exactly (same scaling); the realized tropical plus extratropical
+  responses are 0.87-1.15 of the global response at 72 h for a <= 0.5 K in three cases (0.93-1.54 in the weak one).
+
+Findings:
+- 72 h holds over the whole ocean: the criterion (rho within 0.5-1.5 at 0.15 and 0.5 K) is met by all four cases
+  for the global and the extratropical pattern. Most of the 72-h sensitivity is extratropical; where the tropical
+  part is large enough to test (two cases, a quarter of the prediction) it is realized (0.6-1.6).
+- 120 h does not hold, in any band. The adjoint puts 28-95 % of the 5-day prediction in the tropics (98-892
+  kg m-1 s-1 per K, maxima near 110 E, 2 N in the case examined) and the forward model returns none of it; the
+  global prediction is 4-24 times the 72-h one and the realized response is not larger than at 72 h. Smoothing to
+  1000 km does not change this, so it is not grid-scale noise in the pattern: the adjoint itself overstates the
+  5-day sensitivity, most strongly in the tropics. [citation to insert: growth of adjoint sensitivities through
+  linearized moist physics]
+- Consequence for the suite (to be confirmed by the user): leads of 24 and 72 h with whole-ocean patterns smoothed
+  at 1000 km; no 120-h lead. The influence of the tropics can be quantified at 72 h, not at 120 h, with this adjoint.
+

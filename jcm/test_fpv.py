@@ -110,7 +110,7 @@ def test_smoothed_pattern():
         k = np.exp(-0.5 * (arc(i, j) / sigma) ** 2)
         assert s[i, j] == pytest.approx(k[10, 5] * area[10, 5] / (k * area).sum())
     np.testing.assert_allclose(f.smooth(d, keep, area, lon, lat, sigma, chunk=7)[..., 1], s, rtol=1e-13)   # chunking
-    # band patterns: disjoint parts of one smoothed field, each scaled to a unit maximum
+    # band patterns: the two disjoint parts of the global pattern, with its scaling
     lat2 = np.arange(-30.0, 32.0, 4.0)
     area2 = np.cos(np.deg2rad(lat2))[None, :] * np.ones((lon.size, 1))
     wet2 = np.ones((lon.size, lat2.size, 2), bool)
@@ -118,12 +118,10 @@ def test_smoothed_pattern():
     dz2 = np.array([10.0, 12.0])
     b = {n: f.band_pattern(g2, area2, dz2, wet2, 1, lon, lat2, sigma, n) for n in f.BANDS}
     tropics = np.abs(lat2) <= f.TROPICS_LAT
+    assert np.abs(b["global"]).max() == pytest.approx(1.0) and not b["global"][..., 1].any()
     assert not b["tropics"][:, ~tropics].any() and not b["extratropics"][:, tropics].any()
-    for n in f.BANDS:
-        assert np.abs(b[n]).max() == pytest.approx(1.0) and not b[n][..., 1].any()
-    for n, rows in (("tropics", tropics), ("extratropics", ~tropics)):   # proportional to the global pattern on its band
-        ratio = b[n][:, rows, 0] / b["global"][:, rows, 0]
-        np.testing.assert_allclose(ratio, ratio.flat[0], rtol=1e-10)
+    np.testing.assert_array_equal(b["tropics"] + b["extratropics"], b["global"])
+    assert f.predicted(g2, b["tropics"]) + f.predicted(g2, b["extratropics"]) == pytest.approx(f.predicted(g2, b["global"]))
     # pattern: unit maximum, support unchanged, smoother than the unsmoothed one, prediction = <g, pattern>
     rng = np.random.default_rng(2)
     g = rng.standard_normal(keep.shape)

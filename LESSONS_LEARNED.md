@@ -219,3 +219,12 @@
   `..._smooth0.npz`. Build such names with an f-string.
 - A statement to avoid repeating: the excess cost is not "more nonlinear"; subtracting c changes the scale of
   relative responses, and the antisymmetric response is the same as the frozen core's.
+- Whole-ocean patterns smoothed at 1000 km (jobs 37104726-28): rho 0.6-1.3 at 72 h in all four cases, about zero at
+  120 h in every band; the 120-h prediction is 28-95 % tropical and none of it is realized. The 5-day adjoint is not
+  usable for this model, with or without smoothing; a region or smoothing choice does not rescue it.
+- Band patterns must share the global scaling (user 2026-12-07): rescaling each band to its own 1 K maximum breaks
+  additivity and makes an amplitude mean different perturbations. `band_pattern` now divides by the global maximum.
+- Queue: with a low fair-share (0.18) the H200 2g slices (one node down) started 3 tasks in 15 h; the full RTX PRO
+  6000 started one at a time for half a day and then four at a time. Python files are read when a task starts, so a
+  fix made while tasks are pending applies to them without resubmitting.
+- Do not `pkill -f <pattern>` from a shell whose own command line contains the pattern: it kills itself (exit 144).

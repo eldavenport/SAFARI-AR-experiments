@@ -142,19 +142,20 @@ def smooth(density: np.ndarray, keep: np.ndarray, area: np.ndarray, lon: np.ndar
 
 def band_pattern(gradient: np.ndarray, area: np.ndarray, dz: np.ndarray, wet: np.ndarray, n_layers: int,
                  lon: np.ndarray, lat: np.ndarray, sigma_rad: float, band: str) -> np.ndarray:
-    """Unit pattern (max |dT| = 1) of a slab from the sensitivity per unit volume smoothed over the whole wet ocean
-    (``smooth``), then kept on ``band``: "global", "tropics" (|lat| <= TROPICS_LAT) or "extratropics" (the rest).
-    Before the scaling the tropical and extratropical patterns are the two parts of the global one (user,
-    2026-12-06: the influence of the tropics; fixed, physically motivated smoothing lengths)."""
+    """Pattern of a slab from the sensitivity per unit volume smoothed over the whole wet ocean (``smooth``) and
+    scaled to a unit maximum over the whole ocean, then kept on ``band``: "global", "tropics" (|lat| <=
+    TROPICS_LAT) or "extratropics" (the rest). The tropical and extratropical patterns are the two parts of the
+    global one, with its scaling (user, 2026-12-07: regional attribution, no rescaling per band), so their
+    predictions add up to the global one and an amplitude a means the same perturbation in the three runs."""
     keep = wet.copy()
     keep[..., n_layers:] = False
     density = smooth(np.where(keep, gradient / (area[..., None] * dz[None, None, :]), 0.0), keep, area, lon, lat,
                      sigma_rad)
+    peak = np.abs(density).max()
     tropics = np.abs(lat) <= TROPICS_LAT
     rows = dict(zip(BANDS, (np.ones(lat.size, bool), tropics, ~tropics)))[band]
     density = np.where(rows[None, :, None], density, 0.0)
-    peak = np.abs(density).max()
-    if not peak > 0:
+    if not np.abs(density).max() > 0:
         raise ValueError(f"the smoothed gradient is zero on the {band} slab")
     return density / peak
 
