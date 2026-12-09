@@ -249,8 +249,10 @@
   the template; jobs 37199807-9 failed in about a minute). Old gradients can be validated only on the old pins
   (jax-gcm 20ca89dd, jax-esm 2ae7a1b, Veros f47e203) or after a new adjoint run.
 - SAFARI-DA's three best 120-h cases rerun here in lead144 mode (jobs 37215535-8): tropical and western patterns are
-  valid at 72 h (rho 0.93-1.14 at 0.15 K) and not at 120 h; the box at 120 h drops to 0.64, 0.70 from 1.01, 0.95,
-  so the 37-level state or the stack shortens the lead on unchanged cases. Peaks move by up to 20 h.
+  valid at 72 h (rho 0.93-1.14 at 0.15 K) and not at 120 h; the box at 120 h reads 0.64, 0.70 against 1.01, 0.95,
+  but this is not evidence of a shorter lead: pnw_2012-11-11's full ladder matches SAFARI-DA's within its scatter, and
+  pnw_2011-11-14 has a different, weaker peak (20 h later, 3 degrees south). Compare whole ladders and the peak
+  itself before comparing rho at one amplitude across reruns.
 - `socal_2018-03-14`: the gradient at 8 h after initialization is 45x SAFARI-DA's at the same step (1241 against 27
   per K) and unvalidated. Compare dJ_pred across leads before trusting a perturbation time near initialization.
 - `run_ar_peak.py` imports `ar_core_cost` (hence `ar_tools`) in every mode; the batch script now exports PYTHONPATH

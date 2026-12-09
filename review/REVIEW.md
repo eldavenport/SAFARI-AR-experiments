@@ -180,10 +180,15 @@ current stack. What it shows:
 - **At 120 h the tropical part fails where the box part still partly holds** (-0.06, 0.30 against 0.64, 0.70);
   the western part lies between. In every 120-h run $\rho$ falls with amplitude from near 1 at 0.05 K in the box
   and west, i.e. the linear range is below about 0.1 K.
-- **The 120-h lead is shorter than in A on the same cases** (0.64, 0.70 against 1.01, 0.95): the 37-level state
-  or the stack costs validity, independent of the case population. Two cases; no noise floor.
-- **The forecasts differ from A's.** Peak hours 153, 151, 128 against 133, 156, 129, and $J$ 371, 459, 450 against
-  429, 406, 452: in `pnw_2011-11-14` the peak is 20 h later, so it is not the same trajectory with small changes.
+- **The box control does not establish a shorter lead than A's** (corrected 2026-12-09). The peak, mask and
+  window are recomputed on the new forecast, so the cost is not stale. Ladders at 0.05, 0.15, 0.5, 1.5 K:
+  - `pnw_2012-11-11`: 0.90, 0.70, 0.56, 0.24 here against 1.43, 0.95, 0.50, 0.37 in A. Mask within 0.5 degrees,
+    window 5 h earlier, hourly cost in the window 339-541 against 331-491. Same event, similar validity; the
+    0.15-K difference is within A's own scatter across amplitudes.
+  - `pnw_2011-11-14`: 1.05, 0.64, 0.41, 0.25 against 0.64, 1.01, 0.77, 0.55. The window is 20 h later, the mask
+    about 3 degrees south and 2 degrees east, and the hourly cost 232-448 against 347-503: a different and weaker
+    peak, so the lower values at 0.5 and 1.5 K cannot be assigned to the initial state or stack.
+  The initial state and stack changed together in any case.
 - **`socal_2018-03-14` at 120 h is unusable.** Its perturbation time is 8 h after initialization, and the
   predicted response there is 1241 per K (box) and 10 700 (tropics), against 6.8 at 72 h and 27 in A at the same
   step; the runs give no response. The adjoint blows up when carried back into the first hours after the
@@ -211,9 +216,8 @@ Set-up components, for choosing among them later:
 | slabs, amplitudes | 0-10 m and 0-51 m; 0.05-1.5 K | same | same |
 
 ## 5. Not established
-- The cause of the shorter lead: the cost window and region are excluded (section 3); the initial state or stack
-  costs some validity on SAFARI-DA's own cases (configuration D), the two not separated; the case population's
-  share is unknown.
+- The cause of the shorter lead: the cost window and region are excluded (section 3); cases, initial state and stack remain,
+  confounded. Configuration D's box control (one case unchanged, one a different peak) does not separate them.
 - Whether perturbation times within about a day of initialization are usable with the 37-level state.
 - Tropical and western validity with smoothed patterns in configuration D, and anything at 120 h.
 - The residual 11.5-h mode; the 24-h SST-slab offset; the weak case's small-amplitude behaviour.
