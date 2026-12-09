@@ -93,3 +93,15 @@ def test_peak_is_the_largest_excess_integral_and_strength_is_per_unit_core_area(
     p = pool.set_index("track")
     assert p.time["a1"] == pd.Timestamp("2015-01-10T06") and p.j_excess["a1"] == pytest.approx(300)
     assert list(out.track) == ["a2"]            # one per region; both tracks share one
+
+
+def test_core_centre_across_the_seam():
+    import numpy as np
+    from sweep_season import core_centre
+    lat, lon = np.arange(-2.0, 3.0), np.arange(0.0, 360.0, 1.0)
+    core = np.zeros((5, 360), bool)
+    core[1:4, [358, 359, 0, 1, 2]] = True                       # centred on 0 E, 0 N
+    area = np.broadcast_to(np.cos(np.deg2rad(lat))[:, None], core.shape)
+    y, x = core_centre(core, area, lat, lon)
+    assert abs(y) < 1e-9 and min(x, 360 - x) < 1e-9
+    assert np.isnan(core_centre(np.zeros_like(core), area, lat, lon)).all()

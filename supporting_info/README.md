@@ -579,3 +579,18 @@ predicted response per K (`output/da_region_fpv/<region>/<case>/`):
 
 Use: tropical and western sensitivity can be interpreted at 72 h in this configuration; not at 120 h. The socal
 120-h row is a gradient blow-up 8 h after initialization, not a regional result. See review/REVIEW.md section 4.
+
+## S12: ERA5 ARs east of Hawaii (2026-12-09; redesign, FUTURE_CHANGES.md item 4)
+`era5_candidates/select_east.py` (jobs 37305767 sweep with core centres, 37309968): tracked ERA5 records whose core
+centre is east of 160 W inside the North Pacific box, October-March 2010-2022, non-relaxed; a track's main peak is
+its valid record with the largest excess. 3332 NH tracks -> 4425 valid records on 615 tracks -> 608 coherent, 9 near
+a best-track cyclone -> 596 after de-duplication (`output/era5_east/east_peaks.pkl`). No strength or shape threshold.
+
+- `S12_era5_east_cases.png`: 100 of the 596, evenly spaced through the ranking by core-mean |IVT|.
+- `S12_era5_east_distributions.png`: core-mean |IVT|; length/width against it; core-mean |IVT| against longitude.
+
+At the main peak: core-mean |IVT| 233-1308, median 773 kg m-1 s-1; above 500: 545, 600: 476, 700: 380, 800: 258.
+IPART length/width 2.0-17.7, median 6.1; below 3: 24, below 4: 88. Core-centre longitude median 208 E (25 % within
+2.7 degrees of 160 W). Valid records per track: median 6. Hours since genesis: median 48.
+
+Use: choosing the strength and shape thresholds of the redesign (not yet chosen).

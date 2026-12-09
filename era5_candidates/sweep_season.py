@@ -6,7 +6,7 @@ as a diagnostic, its straightened half-max core mean |IVT| (ar_tools.cost.core_m
 
 Output: OUTPUT/season_<first peak date>.pkl (pandas pickle: IPART record columns + track, j_core, and per track the
 threshold c (kg m-1 s-1), per record the excess integral over the level-set core (kg m-1 s-1 km2), the core's area
-(km2) and the object's largest |IVT|).
+(km2), the core's area-weighted centre (core_lat, core_lon) and the object's largest |IVT|).
 """
 from __future__ import annotations
 
@@ -20,6 +20,15 @@ from ar_tools.cost import core_mean, excess_peak, regular_cell_area
 from ar_tools.detect import detect, track
 from ar_tools.era5 import load
 from common import OUTPUT, PAD, seasons
+
+
+def core_centre(core: np.ndarray, area: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> tuple[float, float]:
+    """(lat, lon in 0-360) of a core's area-weighted centroid, the longitude as a circular mean; NaN for no core."""
+    w = np.where(core, area, 0.0)
+    if not w.any():
+        return float("nan"), float("nan")
+    x = np.angle(np.sum(w.sum(axis=0) * np.exp(1j * np.deg2rad(lon))))
+    return float(np.sum(w.sum(axis=1) * lat) / w.sum()), float(np.rad2deg(x) % 360.0)
 
 
 def main() -> None:
@@ -41,13 +50,14 @@ def main() -> None:
             continue
         index = [times.get_loc(pd.Timestamp(time)) for time in t.time]
         masks = np.stack([labels.values[i] == ar for i, ar in zip(index, t.id)])
-        c, excess, core_area, _ = excess_peak(ivt[index], masks, area)
+        c, excess, core_area, cores = excess_peak(ivt[index], masks, area)
         for n, (_, r) in enumerate(t.iterrows()):
             i = index[n]
             j, _, _ = core_mean(ivt[i], masks[n], r.axis_y, r.axis_x, lat, lon)
             rows.append({**r.to_dict(), "track": f"{lo.astype('datetime64[D]')}_{k}", "j_core": j, "threshold": c,
                          "excess": excess[n], "core_area_km2": core_area[n],
-                         "object_max": float(ivt[i][masks[n]].max())})
+                         "object_max": float(ivt[i][masks[n]].max()),
+                         **dict(zip(("core_lat", "core_lon"), core_centre(cores[n], area, lat, lon)))})
     out = pd.DataFrame(rows)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     path = OUTPUT / f"season_{lo.astype('datetime64[D]')}.pkl"
