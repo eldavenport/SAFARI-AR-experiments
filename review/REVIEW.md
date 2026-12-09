@@ -166,8 +166,31 @@ so the tolerance is a judgement, not a test.
 | B | extratropics (poleward of 15), 1000 km | not run | valid (0.86-1.14) | not valid (one case 0.85, three near 0) |
 | B | tropics (within 15), 1000 km | not run | valid in the 2 cases with a testable share (0.78-0.94, 1.23-1.60) | not valid (no response) |
 | **C.** this repository, `ivt_peak` (same 4 cases) | box, unsmoothed | valid (0.82-1.07) | marginal (0.43-1.17) | not valid (0.11-0.22) |
+| **D.** SAFARI-DA's cases and cost, rerun here (3 cases) | box, unsmoothed | not run | not run | reduced: 0.64, 0.70 (A: 1.01, 0.95); third case unusable (below) |
+| D | tropics (within 15), unsmoothed | not run | **valid: 0.96, 1.14, 1.10** | not valid: -0.06, 0.30 |
+| D | west (100-140 E, 15-65 N), unsmoothed | not run | **valid: 0.93, 0.93** (third case: prediction negligible) | mixed: 0.46, 0.90 |
 
-Sensitivity outside the box in configuration A is predicted but unvalidated: over the 19 saved gradients the
+Configuration D (jobs 37215535-8, 2026-12-08; cases `pnw_2011-11-14`, `pnw_2012-11-11`, `socal_2018-03-14`, chosen
+because their box pattern was valid at 120 h in A) is A's experiment with the 37-level initial state and the
+current stack. What it shows:
+- **Tropical and western sensitivity is real at 72 h.** The tropical pattern's predicted response is 1.2, 1.5 and
+  2.9 kg m-1 s-1 per K against 6.3, 6.6 and 6.8 for the box (0.2-0.4 of it), and the perturbation runs return it
+  ($\rho$ 0.88-1.14 at 0.05-0.5 K in two cases; 0.57-1.42 in `pnw_2011-11-14`). The western pattern is smaller
+  (0.6, 1.9, 0.05) and also returned.
+- **At 120 h the tropical part fails where the box part still partly holds** (-0.06, 0.30 against 0.64, 0.70);
+  the western part lies between. In every 120-h run $\rho$ falls with amplitude from near 1 at 0.05 K in the box
+  and west, i.e. the linear range is below about 0.1 K.
+- **The 120-h lead is shorter than in A on the same cases** (0.64, 0.70 against 1.01, 0.95): the 37-level state
+  or the stack costs validity, independent of the case population. Two cases; no noise floor.
+- **The forecasts differ from A's.** Peak hours 153, 151, 128 against 133, 156, 129, and $J$ 371, 459, 450 against
+  429, 406, 452: in `pnw_2011-11-14` the peak is 20 h later, so it is not the same trajectory with small changes.
+- **`socal_2018-03-14` at 120 h is unusable.** Its perturbation time is 8 h after initialization, and the
+  predicted response there is 1241 per K (box) and 10 700 (tropics), against 6.8 at 72 h and 27 in A at the same
+  step; the runs give no response. The adjoint blows up when carried back into the first hours after the
+  37-level initialization in this case. Whether this affects other cases with early perturbation times
+  (`npac_2013-01-14_18` and `npac_2022-02-01_00` are perturbed 16 and 12 h after initialization) is not tested.
+
+Sensitivity outside the box in configuration A itself is predicted but unvalidated: over the 19 saved gradients the
 tropical pattern's predicted response is 0.1-0.5 of the box's at 72 h and 0.1-0.8 at 120 h (2.7 in one case); west
 of the box (100-140 E, 15-65 N) it is mostly below 0.2 at 72 h and 0.02-3.8 at 120 h. The direct test
 (`supporting_info/da_region_fpv.py`, jobs 37199807-9) failed at load: the saved states have 317 leaves and the
@@ -188,9 +211,11 @@ Set-up components, for choosing among them later:
 | slabs, amplitudes | 0-10 m and 0-51 m; 0.05-1.5 K | same | same |
 
 ## 5. Not established
-- The cause of the shorter lead: the cost window and region are excluded (section 3); cases, initial state and
-  stack remain, confounded.
-- Whether the tropical and western sensitivity of configuration A is valid at any lead.
+- The cause of the shorter lead: the cost window and region are excluded (section 3); the initial state or stack
+  costs some validity on SAFARI-DA's own cases (configuration D), the two not separated; the case population's
+  share is unknown.
+- Whether perturbation times within about a day of initialization are usable with the 37-level state.
+- Tropical and western validity with smoothed patterns in configuration D, and anything at 120 h.
 - The residual 11.5-h mode; the 24-h SST-slab offset; the weak case's small-amplitude behaviour.
 - A noise floor for $\rho$ (no null ensemble in either repository).
 - Citations for the 1000-km smoothing length [citation needed].

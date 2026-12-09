@@ -1,12 +1,12 @@
 #!/bin/bash
-# da_region_fpv.py: SAFARI-DA's saved lead144 gradient kept on a region (box | tropics | west), run forward by
-# SAFARI-DA's own fpv_perturb.py from its saved states. One (case, lead, slab) per array task, SAFARI-DA's
-# fpv_common.task index in the lead144 suite. Nothing in SAFARI-DA is written (fields on scratch, json here).
+# da_region_fpv.py: the lead144 stage-A gradient kept on a region (box | tropics | west), run forward by
+# jcm/fpv_perturb.py. One (case, lead, slab) per array task, fpv_common.task index in the lead144 suite. Needs
+# run_ar_peak.sbatch lead144 for the case (output/fpv_lead144/<case>/A_gradient.npz and its carries).
 #
 #   cd /projects/$USER/SAFARI-AR-experiments && sbatch --export=NONE --array=<tasks> supporting_info/da_region_fpv.sbatch <region>
 #
-# Resources as SAFARI-DA's fpv_perturb.sbatch on the full RTX (stage A's GPU, whose trajectory the states continue):
-# forward only, 14.8 GiB GPU, ~23 GiB host; the 5-day lead took 25 min there (B_L120_t050.json wall_s 1487).
+# Resources as jcm/fpv_perturb.sbatch on the full RTX (stage A's GPU): forward only, 14.8 GiB GPU, ~23 GiB host;
+# SAFARI-DA's 5-day lead took 25 min there (its B_L120_t050.json wall_s 1487).
 #SBATCH --job-name=da-region-fpv
 #SBATCH --account=ucb-general
 #SBATCH --partition=artxpro6000
@@ -22,8 +22,8 @@
 set -eo pipefail   # no -u: the conda/module shell functions reference unset variables
 REGION=${1:?region: box, tropics or west}
 HERE=/projects/$USER/SAFARI-AR-experiments
-bash $HERE/jcm/check_upstream.sh
-cd /projects/$USER/SAFARI-DA/jcm_jem_veros
+cd $HERE/jcm
+bash ./check_upstream.sh
 
 module purge
 module load miniforge
@@ -34,7 +34,7 @@ export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144
 T255_CASE=$(python -c "import sys, fpv_common; print(fpv_common.task(int(sys.argv[1]))[0])" "${SLURM_ARRAY_TASK_ID}")
 export T255_CASE
 source ./data_paths.sh
-export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH=/projects/$USER/SAFARI-AR-tools HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
 echo "host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)  task ${SLURM_ARRAY_TASK_ID}: ${T255_CASE}  region ${REGION}"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv

@@ -1,13 +1,16 @@
-"""Is the saved SAFARI-DA lead144 gradient valid outside the North Pacific box? SAFARI-DA's own fpv_perturb.py,
-unchanged, restarted from its saved states with the saved gradient kept on another region.
+"""Is the lead144 gradient valid outside the North Pacific box? jcm/fpv_perturb.py, unchanged, with the stage-A
+gradient kept on another region.
 
-SAFARI-DA's patterns were confined to NORTH_PACIFIC_EXTENT (fpv_common.write_stage_a); its A_gradient.npz holds the
-global gradient. This copies a case's A_gradient.npz with the task's pattern rebuilt on REGIONS[region] by the same
-rule (fpv_common.pattern: unsmoothed, unit maximum on the region) and points fpv_common.OUTPUT at the copy, so
-nothing in SAFARI-DA is written. "box" rebuilds the saved pattern (asserted) and is the control: the states predate
-SAFARI-DA's 2026-11-19 upstream update, so a control rho equal to the saved one shows the restart is faithful.
+Stage A's patterns are confined to NORTH_PACIFIC_EXTENT (fpv_common.write_stage_a); A_gradient.npz holds the global
+gradient. This copies a case's A_gradient.npz with the task's pattern rebuilt on REGIONS[region] by the same rule
+(fpv_common.pattern: unsmoothed, unit maximum on the region) and points fpv_common.OUTPUT at the copy. "box"
+rebuilds the saved pattern (asserted) and is the control.
 
-    python da_region_fpv.py <region>      # da_region_fpv.sbatch; cwd SAFARI-DA/jcm_jem_veros, task SLURM_ARRAY_TASK_ID
+Run on SAFARI-DA's lead144 cases after a new stage A here (run_ar_peak.sbatch lead144: current stack, 37-level
+initial state): SAFARI-DA's own saved states do not load on the current stack (317 leaves against 413, jobs
+37199807-9), so its saved gradients cannot be tested directly.
+
+    python ../supporting_info/da_region_fpv.py <region>      # da_region_fpv.sbatch; cwd jcm/, task SLURM_ARRAY_TASK_ID
 """
 from __future__ import annotations
 
@@ -19,10 +22,9 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.getcwd())      # SAFARI-DA/jcm_jem_veros: fpv_common, fpv_perturb
+sys.path.insert(0, os.getcwd())      # jcm/: fpv_common, fpv_perturb
 import fpv_common as f  # noqa: E402
 
-TROPICS_LAT = 15.0                   # jcm/fpv_common.py TROPICS_LAT (user, 2026-12-06)
 WEST_LON = 100.0                     # shortcut: first-pass western edge (Gulf of Thailand coast), confirm before a suite
 SCRATCH = pathlib.Path(f"/scratch/alpine/{os.environ['USER']}/safari_ar/da_region_fpv")
 RESULTS = pathlib.Path(__file__).resolve().parents[1] / "output" / "da_region_fpv"
@@ -33,8 +35,8 @@ def region_mask(name: str, lon: np.ndarray, lat: np.ndarray, box: np.ndarray) ->
     WEST_LON to the box's western edge, poleward of the tropics up to the box's northern edge)."""
     L, P = (lon % 360.0)[:, None], lat[None, :]
     in_box_lon, in_box_lat = box.any(1), box.any(0)
-    west = (L >= WEST_LON) & (L < (lon % 360.0)[in_box_lon].min()) & (P > TROPICS_LAT) & (P <= lat[in_box_lat].max())
-    return dict(box=box, tropics=np.broadcast_to(np.abs(P) <= TROPICS_LAT, box.shape), west=west)[name]
+    west = (L >= WEST_LON) & (L < (lon % 360.0)[in_box_lon].min()) & (P > f.TROPICS_LAT) & (P <= lat[in_box_lat].max())
+    return dict(box=box, tropics=np.broadcast_to(np.abs(P) <= f.TROPICS_LAT, box.shape), west=west)[name]
 
 
 def main(region: str) -> None:

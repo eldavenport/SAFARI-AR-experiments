@@ -72,6 +72,7 @@ else
         export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144
     fi
 fi
+export PYTHONPATH=/projects/$USER/SAFARI-AR-tools   # every mode: run_ar_peak.py imports ar_core_cost (ar_tools)
 echo "peak suite case ${SLURM_ARRAY_TASK_ID}: ${T255_CASE}"
 source ./data_paths.sh
 export HF_HUB_OFFLINE=1

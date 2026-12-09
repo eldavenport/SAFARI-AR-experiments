@@ -248,3 +248,10 @@
 - Carries saved before SAFARI-DA's 2026-11-19 stack update do not load on the current stack (317 leaves saved, 413 in
   the template; jobs 37199807-9 failed in about a minute). Old gradients can be validated only on the old pins
   (jax-gcm 20ca89dd, jax-esm 2ae7a1b, Veros f47e203) or after a new adjoint run.
+- SAFARI-DA's three best 120-h cases rerun here in lead144 mode (jobs 37215535-8): tropical and western patterns are
+  valid at 72 h (rho 0.93-1.14 at 0.15 K) and not at 120 h; the box at 120 h drops to 0.64, 0.70 from 1.01, 0.95,
+  so the 37-level state or the stack shortens the lead on unchanged cases. Peaks move by up to 20 h.
+- `socal_2018-03-14`: the gradient at 8 h after initialization is 45x SAFARI-DA's at the same step (1241 against 27
+  per K) and unvalidated. Compare dJ_pred across leads before trusting a perturbation time near initialization.
+- `run_ar_peak.py` imports `ar_core_cost` (hence `ar_tools`) in every mode; the batch script now exports PYTHONPATH
+  for all of them (two 20-s failures, 37209710 and 37214481).

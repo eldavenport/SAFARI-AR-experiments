@@ -558,6 +558,24 @@ Findings:
 
 Use: the 24-h window and disc do not lengthen the valid lead on these cases; see review/REVIEW.md sections 3-4.
 
-`da_region_fpv.py` / `.sbatch` (SAFARI-DA's saved lead144 gradient kept on the tropics or west of the box, run by
-SAFARI-DA's own driver): pattern construction checked (box pattern reproduced), but the runs cannot start on the
-current stack (saved states have 317 leaves, the current state 413; jobs 37199807-9).
+## Regional validity on SAFARI-DA's cases, rerun here (2026-12-08)
+`da_region_fpv.py` / `.sbatch`: the lead144 stage-A gradient kept on the tropics (|lat| <= 15), west of the box
+(100-140 E, 15-65 N; the 100 E edge is a first-pass choice) or the box (control), unsmoothed, 0-51 m. SAFARI-DA's
+saved states do not load on the current stack (317 leaves against 413; jobs 37199807-9), so the three cases were
+rerun here (run_ar_peak.sbatch lead144, 37-level state; jobs 37215535-8). rho at 0.05, 0.15, 0.5, 1.5 K and the
+predicted response per K (`output/da_region_fpv/<region>/<case>/`):
+
+| case | region | 72 h | 120 h |
+|---|---|---|---|
+| pnw_2011-11-14 | box | - | 1.05 0.64 0.41 0.25 (21.5) |
+| | tropics | 1.42 0.96 0.57 0.43 (1.16) | 0.03 -0.06 -0.04 -0.01 (34.0) |
+| | west | 0.24 0.93 1.04 0.73 (0.58) | 1.35 0.46 0.30 0.19 (14.9) |
+| pnw_2012-11-11 | box | - | 0.90 0.70 0.56 0.24 (40.5) |
+| | tropics | 0.88 1.14 1.02 0.89 (1.52) | 0.56 0.30 0.20 0.13 (15.8) |
+| | west | 0.79 0.93 1.03 0.96 (1.87) | 1.01 0.90 0.47 0.15 (19.8) |
+| socal_2018-03-14 | box | - | 0 at every amplitude (1241) |
+| | tropics | 1.06 1.10 1.08 0.83 (2.91) | 0 (10 700) |
+| | west | 6.63 1.31 0.98 1.36 (0.05) | 0 (209) |
+
+Use: tropical and western sensitivity can be interpreted at 72 h in this configuration; not at 120 h. The socal
+120-h row is a gradient blow-up 8 h after initialization, not a regional result. See review/REVIEW.md section 4.
