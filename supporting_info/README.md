@@ -400,7 +400,7 @@ npac_2012-10-18_00 are the first to check (M0 = 3964 and 3115 kg m-1 s-1 with co
 ## S11: forecast-clock oscillation of JCM |IVT| (2026-11-30)
 
 **Use.** Decide how the peak time and the 6-h cost window are protected from a model oscillation that is not part of
-the AR. Figure `S11_oscillation.{png,pdf}` (`fig_oscillation.py`); series from `oscillation_series.py`; hourly fields
+the AR. Figure `S11_oscillation.png` (`fig_oscillation.py`); series from `oscillation_series.py`; hourly fields
 from `jcm/oscillation_probe.sbatch` (job 36647071: npac_2014-12-18_00, start 00 UTC, and npac_2019-12-28_12, start
 12 UTC).
 
@@ -581,16 +581,172 @@ Use: tropical and western sensitivity can be interpreted at 72 h in this configu
 120-h row is a gradient blow-up 8 h after initialization, not a regional result. See review/REVIEW.md section 4.
 
 ## S12: ERA5 ARs east of Hawaii (2026-12-09; redesign, FUTURE_CHANGES.md item 4)
-`era5_candidates/select_east.py` (jobs 37305767 sweep with core centres, 37309968): tracked ERA5 records whose core
+`era5_candidates/select_east.py` (jobs 37313537 sweep with core centres and core share, 37338990): tracked ERA5 records whose core
 centre is east of 160 W inside the North Pacific box, October-March 2010-2022, non-relaxed; a track's main peak is
 its valid record with the largest excess. 3332 NH tracks -> 4425 valid records on 615 tracks -> 608 coherent, 9 near
-a best-track cyclone -> 596 after de-duplication (`output/era5_east/east_peaks.pkl`). No strength or shape threshold.
+a best-track cyclone -> 596 after de-duplication (`output/era5_east/east_peaks.pkl`, flag `kept` for the thresholds below).
 
-- `S12_era5_east_cases.png`: 100 of the 596, evenly spaced through the ranking by core-mean |IVT|.
-- `S12_era5_east_distributions.png`: core-mean |IVT|; length/width against it; core-mean |IVT| against longitude.
+- `S12_era5_east_cases.png`: 100 of the 308 kept tracks, evenly spaced through the ranking by core-mean |IVT|.
+  Solid orange: the core (the one connected region the cost uses); dashed: |IVT| = c elsewhere; grey: IPART object.
+- `S12_era5_east_distributions.png`: all 596, thresholds dashed: core-mean |IVT|; length/width against it;
+  core-mean |IVT| against longitude; core share for the 361 passing strength and shape.
 
 At the main peak: core-mean |IVT| 233-1308, median 773 kg m-1 s-1; above 500: 545, 600: 476, 700: 380, 800: 258.
 IPART length/width 2.0-17.7, median 6.1; below 3: 24, below 4: 88. Core-centre longitude median 208 E (25 % within
 2.7 degrees of 160 W). Valid records per track: median 6. Hours since genesis: median 48.
 
-Use: choosing the strength and shape thresholds of the redesign (not yet chosen).
+Core share (the core's fraction of the object's area at or above c, `sweep_season.strong_part`) among the 361 passing
+strength and shape: below 1: 155, below 0.95: 75, below 0.9: 53, below 0.8: 30, below 0.5: 4. Shares of 0.95-1 are
+specks at the object's edge; 0.6-0.85 a second strong segment outside the core; below 0.5 a fragment of a larger
+structure.
+
+Thresholds chosen (user, 2026-12-09; constants in `select_east.py`): core-mean |IVT| > 700 kg m-1 s-1 (380 of 596),
+length/width >= 3 (361), core share >= 0.9 (308). The 308 have core-mean |IVT| 702-1308, median 858; rank 50 has
+1005, rank 100 has 920.
+
+Use: the strength, shape and core-share thresholds of the redesign. Not covered: core share at times other than the
+main peak; circular objects that pass length/width (2022-10-08, ratio 9.5).
+
+## S13: JCM targets of the eastern suite (2026-12-09)
+
+`supporting_info/fig_east_screen.py`; screens of the 12 strongest kept ERA5 tracks (jobs 37340829, 37340831,
+37340833; `screen/select_screen.py <case> east`, `output/jcm_screen_east/`).
+
+- `S13_east_jcm_targets.png`: one row per valid screen; JCM |IVT| at the main peak and 6 h either side. Orange: the
+  core at the peak; dashed: |IVT| = c; line: IPART axis; dotted: 160 W.
+
+A cost time is valid when the core centre is in 200-250 E, 10-65 N, the core mean exceeds 700 kg m-1 s-1, the record
+is non-relaxed and the hour is 123-216; the main peak is the valid record with the largest excess, and its track
+must be coherent with length/width >= 3 and core share >= 0.9 there. 8 of 12 valid, 6 matched to the ERA5 track;
+`npac_2022-12-27_00`, `npac_2011-01-15_00`, `npac_2022-10-17_18`, `npac_2021-10-17_18` have no eligible track.
+
+Use: choice of the four cases of configuration E (`review/REVIEW.md` section 4): `npac_2010-10-31_00`,
+`npac_2016-11-06_12`, `npac_2014-11-20_18`, `npac_2014-12-20_00`. `npac_2014-12-08_12` was passed over: its target is
+first detected at the peak and the core then moves between segments (centre 200 -> 222 -> 197 -> 158 E in 30 h, core
+share 1.0 -> 0.4). Not covered: cyclone and circular rules on the JCM detections (judged by eye here: none).
+
+## S14: is the 120-h failure an artefact of the narrow, redrawn core? (2026-12-10)
+
+`supporting_info/frozen_core_check.py`, from the saved runs of the eastern suite (`jcm/output/fpv_ar_core_east`,
+0-51 m slab); no new model runs. `S14_frozen_core_check.png`:
+
+- Left: $\rho$ with the cost on the base run's frozen core against $\rho$ with the core redrawn in each run, all
+  cases, leads and amplitudes. They agree within 0.1 except one point (`npac_2014-12-20_00`, 72 h, 0.05 K: 0.74
+  against 0.31). At 120 h, 0.15 K: 0.14, -0.08, 0.99, 0.09 frozen against 0.12, -0.08, 0.94, 0.00 redrawn.
+  Redrawing the core adds a nearly equal amount to the + and - runs (the frozen core sits on the base run's maximum,
+  so any displacement lowers it), which changes the even part of the response and not $\rho$.
+- Centre: correlation of $\Delta|\mathrm{IVT}|$ at +0.5 K with $-\Delta|\mathrm{IVT}|$ at -0.5 K at the peak hour
+  within 1000 km of the core centre. 24 h: 0.90-0.95; 72 h: 0.16-0.60; 120 h: -0.42 to -0.04 (the same sign and
+  size within 500 and 2000 km). At 120 h the rms change within 500 km is 70-126 kg m-1 s-1 for 0.5 K.
+- Right: |dJ| on the frozen core against amplitude at 120 h. In the three failing cases it is 0.6-58 kg m-1 s-1 over
+  a 30-fold range of amplitude, with no scaling; in `npac_2014-11-20_18` it rises with amplitude and follows the
+  prediction up to 0.15 K.
+
+Use: the 120-h failure of configuration E is not produced by the core's boundary or its width; the |IVT| response
+itself is not antisymmetric at 0.5 K in any disc tested. Not covered: field antisymmetry at amplitudes other than
+0.5 K (fields are saved only there); a disc cost's $\rho$ (it needs its own adjoint); a noise floor (no run with a
+negligible perturbation exists, so "amplitude-independent" cannot yet be called noise).
+
+## S15: does a 24-h cost window lengthen the valid lead? (2026-12-11)
+
+`supporting_info/window24_check.py`. The half-maximum core excess averaged over 24 h about the peak
+(`T255_AR_WINDOW_H=24`), with its own adjoint (job 37525078) and its own perturbation pattern (job 37534719,
+`T255_FPV_WINDOW=1`), at 120 h lead on the 0-51 m slab, against the 6-h cost of S13/S14 (user 2026-12-10: a cost
+must be tested along its own gradient). `S15_window24_check.png`: antisymmetric $\Delta J$ as a percentage of the
+base $J$ against amplitude, runs (solid) and adjoint prediction (dashed), per case.
+
+| case | $J$ 6 h / 24 h | predicted $\Delta J$ per K, 6 h / 24 h | $\rho$ at 0.05, 0.15, 0.5, 1.5 K, 6 h | same, 24 h | $\Delta J$ at +/-0.001 K, 24 h |
+|---|---|---|---|---|---|
+| `npac_2010-10-31_00` | 298 / 286 | 120 / 101 | 0.38, 0.12, 0.22, 0.16 | 0.40, -0.11, 0.08, -0.02 | +0.30, +1.59 |
+| `npac_2016-11-06_12` | 276 / 272 | 301 / 227 | 0.16, -0.08, -0.09, 0.02 | -0.23, -0.19, -0.02, 0.03 | +0.01, +1.12 |
+| `npac_2014-11-20_18` | 204 / 172 | 82 / 68 | 1.22, 0.94, 0.60, 0.42 | 0.68, 0.98, 0.65, 0.38 | +0.98, +0.61 |
+
+- Each 24-h adjoint repeats its screen (core mean within 2e-9), each base $J$ equals stage A's, and the zero
+  perturbation is bit-identical. `npac_2014-12-20_00` has no 24-h cost: no region above its threshold continues the
+  core at the last window hour (the adjoint job stops with a `ValueError`).
+- The 24-h window changes no verdict: the two cases invalid at 120 h stay invalid ($|\rho| \le 0.4$, no scaling with
+  amplitude, sign changes), and the valid case stays valid with nearly the same ladder.
+- Noise pair: a perturbation of 0.001 K changes the 24-h $J$ by 0.01-1.6 kg m-1 s-1 (up to 0.6 % of $J$), 3-16
+  times the adjoint's prediction for that amplitude in five of the six runs. In the two invalid cases the response
+  at 0.05-0.5 K is 0.7-10 in single runs, i.e. within a factor of about 6 of what 0.001 K produces. In the valid case
+  the response at 0.15 K (+12.4, -7.4) is about 10 times the noise pair.
+
+Use: lengthening the averaging window of the core cost from 6 to 24 h does not extend the valid lead to 120 h in
+these cases; the limit is the size of the unpredictable part of the 120-h response relative to the linear part,
+which a 24-h mean over the moving core does not reduce. Not covered: one noise pair per case (not a distribution);
+leads of 24 and 72 h for the 24-h cost; a fixed-place (disc) cost with its own adjoint; three cases.
+
+## S16: is validity at 120 h related to the AR's motion? (2026-12-11)
+
+`supporting_info/motion_vs_validity.py` (values in `motion_vs_validity.json`), from the saved base-run IVT of every
+case with a 120-h, 0-51 m perturbation run: A (SAFARI-DA lead144, 19), B (western, core cost, 4), C (the B cases with
+the disc cost, 4), E (eastern, 4); no new model runs. One object rule for all: the connected region of |IVT| >= half
+the largest |IVT| within 500 km of the cost's location at the last 6-hourly field at or before the cost's peak,
+followed back 12 h. `S16_motion_vs_validity.png`: $\rho$ at 0.15 K against (left) the centroid's displacement normal
+to the region's mean IVT direction and (right) the share of the peak-time region already covered 12 h earlier.
+
+- No relation. Spearman r over A, B and E (n = 27): cross-axis motion +0.10 (p = 0.63), share kept +0.20 (p = 0.32),
+  along-axis speed -0.21 (p = 0.30), total speed -0.19 (p = 0.33). Within A alone (n = 19): -0.03, +0.06, -0.01,
+  +0.01. Without the 7 cases whose region touches the saved box: -0.01, +0.13, -0.29, -0.31 (n = 20).
+- Cross-axis motion is small nearly everywhere (28-181 km per 6 h in 24 of 27 cases, against a 500-km disc and core
+  widths of several hundred km), in valid and invalid cases alike.
+- The earlier observation that the one valid eastern case is the slowest (IPART core centroid, S14 discussion) does
+  not survive: by this rule its cross-axis motion (101 km per 6 h) is the largest of the four.
+
+Use: the AR's translation across its axis in the 12 h before the peak does not explain which cases are valid at
+120 h, either for the coastal disc or for the open-ocean costs; selecting slow-moving cases is not supported.
+Not covered: motion after the peak (the eastern runs save no fields after it); the A regions are seeded at the ERA5
+coastal peak, and in three A cases the half-maximum threshold is below 310 kg m-1 s-1, so the region may not be
+the AR; B and E have four cases each.
+
+## S17: latitude of the sensitivity, for the tropical/extratropical boundary (2026-12-11)
+
+`supporting_info/latitude_profile.py`, from SAFARI-DA's 19 saved lead144 gradients (0-51 m, 100-250 E): share of
+$\sum|\partial J/\partial T|$ per 5-degree latitude bin at 24, 72 and 120 h. `S17_latitude_profile.png`.
+
+| latitude band | 24 h | 72 h | 120 h |
+|---|---|---|---|
+| 30 S - 10 N | 0.05 (0.04-0.13) | 0.08 (0.04-0.27) | 0.13 (0.07-0.37) |
+| 10 - 15 N | 0.01 (0.01-0.04) | 0.02 (0.01-0.08) | 0.04 (0.01-0.07) |
+| 15 - 20 N | 0.01 (0.01-0.04) | 0.03 (0.01-0.11) | 0.06 (0.01-0.11) |
+| 20 - 25 N | 0.01 (0.01-0.10) | 0.05 (0.01-0.24) | 0.08 (0.03-0.18) |
+| 25 - 65 N | 0.91 (0.71-0.94) | 0.79 (0.44-0.93) | 0.68 (0.29-0.87) |
+
+(median and range over cases). The median profile has a weak secondary maximum at 5-10 N and its minimum between
+that and the extratropical maximum at 15-20 N (24 h) and 10-15 N (72 h); at 120 h it is flat over 5-15 N and rises
+poleward. Use: a boundary at 15 N sits at or next to the minimum at every lead; moving it to 20 N transfers a median
+of 1-6 % of the sensitivity (up to 11 %) to the tropics. The strip 10-15 N, which the box (10-65 N) shares with the
+tropical band (|lat| <= 15), holds a median of 1-4 %. Not covered: signed sums; other slabs; the absolute value
+weights cancelling small-scale structure as heavily as coherent structure.
+
+
+## S18: recovery test, 13-level initial state on the current upstream pins (2026-12-11)
+
+`recovery_l13.py` (login node; reads the stage-B summaries of jobs 37591971-2, 37598747, 37604426).
+`S18_recovery_l13.png`. Question (user 2026-12-11): the valid lead fell between SAFARI-DA (A: 13-level WeatherBench2
+state, old pins) and the reruns here (D: 37-level ERA5 state, current pins); which of the two changes did it?
+R = A's experiment (cost `ivt_peak`, box 140-250 E, 10-65 N, 0-51 m slab) with the 13-level state on the current
+pins. $\rho$ at 0.05, 0.15, 0.5, 1.5 K:
+
+| case, lead | A | R | D |
+|---|---|---|---|
+| `pnw_2012-11-11`, 72 h | 0.91, 0.93, 0.96, 0.95 | 0.93, 0.93, 0.94, 0.90 | not run |
+| `pnw_2011-11-14`, 72 h | 0.91, 0.96, 0.99, 0.97 | 0.97, 1.02, 0.99, 0.96 | not run |
+| `socal_2018-03-14`, 72 h | 0.86, 0.77, 0.74, 0.78 | 0.70, 0.73, 0.76, 0.72 | not run |
+| `pnw_2012-11-11`, 120 h | 1.43, 0.95, 0.50, 0.37 | 0.92, 0.90, 0.61, 0.25 | 0.90, 0.70, 0.56, 0.24 |
+| `pnw_2011-11-14`, 120 h | 0.64, 1.01, 0.77, 0.55 | 0.97, 0.85, 0.66, 0.46 | 1.05, 0.64, 0.41, 0.25 |
+| `socal_2018-03-14`, 120 h | 0.90, 0.81, 0.57, 0.36 | 0.99, 0.82, 0.67, 0.44 | -0.01, 0.00, 0.00, 0.00 |
+
+Base cost $J$ (kg m-1 s-1), A / R / D: 406.2 / 404.6 / 459.2; 428.7 / 421.7 / 371.4; 452.0 / 446.2 / 449.9. Peak hour
+A / R: 156 / 157, 133 / 132, 129 / 126. Predicted response per K at 120 h, A / R / D: 29.1 / 28.3 / 40.5;
+39.3 / 29.5 / 21.5; 27.3 / 36.9 / 1241.
+
+Use: R reproduces A (72 h within 0.07 except one point; 120 h at 0.15 K 0.90, 0.85, 0.82 against 0.95, 1.01, 0.81),
+so the upstream update alone does not shorten the valid lead. The 37-level state does change the result: a
+different forecast AR in the two `pnw` cases ($J$ differs by 13 % and 12 % from R), lower $\rho$ at 0.15 K
+(0.70, 0.64), and an unusable gradient in `socal_2018-03-14`. Noise pair (+/-0.001 K, R only): $|\Delta J_A|$
+0.016-0.032 at 72 h (6-7 % of the 0.05 K response) and 0.033, 0.51, 0.099 at 120 h (3 %, 35 %, 5 %); the
+`pnw_2011-11-14` 120 h value at 0.05 K is therefore uncertain by about a third. Not covered: more than three
+cases; SST-only slab; why the 37-level state degrades the 120 h result (the changed trajectory and the changed
+adjoint are not separated); the `scaling slope` printed for R includes the 0.001 K pair and is not comparable
+with A's.

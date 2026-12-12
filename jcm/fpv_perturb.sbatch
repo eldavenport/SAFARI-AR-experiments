@@ -50,15 +50,23 @@ export T255_AR_SUITE=output/ar_cases_peak
 # First argument lead144: the suite started 6 days before each ERA5 peak (t255_common "lead144"; user, 2026-11-16).
 # Exported before the case lookup: fpv_common's leads, tasks and output directories follow the experiment.
 if [[ "${1:-}" == lead144 ]]; then export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144; fi
+# lead144_l13: the 13-level initial state (run_ar_peak.sbatch lead144_l13), with the +/- 0.001 K noise pair
+if [[ "${1:-}" == lead144_l13 ]]; then export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144_l13 T255_INITIAL_LEVELS=13 T255_FPV_NOISE=1 PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
 # ar_core: the AR-centric suite (plan 2026-11-20, stage 4), cases = output/jcm_screen/cases.json (fpv_common.CASES)
 # (PYTHONPATH: ar_core_cost.py imports ar_tools.cost, numpy and scipy only)
 if [[ "${1:-}" == ar_core_ivt_peak ]]; then export T255_AR_COST=ivt_peak; fi   # SAFARI-DA's cost (ar_core_cost.py)
 if [[ "${1:-}" == ar_core || "${1:-}" == ar_core_ivt_peak ]]; then export T255_EXPERIMENT=ar_core T255_AR_SUITE=../output/era5_candidates PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
+# ar_core_east: the eastern suite (user 2026-12-09), cases = output/jcm_screen_east/cases.json
+if [[ "${1:-}" == ar_core_w24_east ]]; then export T255_AR_WINDOW_H=24; fi   # 24-h cost window (user 2026-12-10)
+if [[ "${1:-}" == ar_core_east || "${1:-}" == ar_core_w24_east ]]; then export T255_EXPERIMENT=ar_core T255_AR_SCREEN=jcm_screen_east T255_AR_SUITE=../output/era5_east PYTHONPATH=/projects/$USER/SAFARI-AR-tools; fi
 # Second and third arguments (ar_core only): the smoothed-pattern tests (user, 2026-12-06); the unsmoothed results stay.
 #   <m>                  Gaussian of m x the base core's equivalent radius inside the North Pacific box: B_L<h>_<slab>_smooth<m>
 #   <L>km <band>         Gaussian of L km over the whole ocean, pattern kept on global | tropics | extratropics
 #                        (fpv_common.band_pattern): B_L<h>_<slab>_smooth<L>km_<band>
 #   sbatch --export=NONE --array=<tasks> --gres=gpu:h200_2g.35gb:1 fpv_perturb.sbatch ar_core 1000km tropics
+#   window               the window test (fpv_common.NOISE_AMPLITUDE_K; hourly |IVT| over peak +/- 12 h): B_L<h>_<slab>_window
+#   sbatch --export=NONE --array=5,11,23,47 --gres=gpu:h200_2g.35gb:1 fpv_perturb.sbatch ar_core_east window
+if [[ "${2:-}" == window ]]; then export T255_FPV_WINDOW=1; shift; fi
 if [[ -n "${2:-}" ]]; then export T255_FPV_SMOOTH=$2; fi
 if [[ -n "${3:-}" ]]; then export T255_FPV_BAND=$3; fi
 T255_CASE=$(python -c "import sys, fpv_common; print(fpv_common.task(int(sys.argv[1]))[0])" "${SLURM_ARRAY_TASK_ID}")

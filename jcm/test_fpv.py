@@ -236,3 +236,9 @@ def test_lead144_suite_start_leads_and_tasks():
     assert run(env)[2].strip() == rest.strip()                  # no case: the batch scripts' case lookup works
 
 
+
+
+def test_window_field_steps_are_the_24_h_about_the_peak():
+    """Hourly steps: step k ends at k + 1 h, so (peak - 12, peak + 12] is steps peak - 12 .. peak + 11."""
+    steps = f.window_field_steps(150.0, 1.0)
+    assert len(steps) == 24 and (steps[0] + 1, steps[-1] + 1) == (139, 162)

@@ -4,6 +4,23 @@ AR-centric adjoint-sensitivity experiments with JCM-JEM-Veros: ~50 North Pacific
 mean |IVT| over the half-maximum core of the straightened AR (Xu et al. 2022), adjoint and forward-perturbation
 validation (FPV) runs, analysis in straightened AR coordinates. Tools: `SAFARI-AR-tools` (`ar_tools`).
 
+**Status (2026-12-12): archive.** The AR-core cost was set aside in favour of SAFARI-DA's coastal `ivt_peak` cost
+(reasons: `review/REVIEW.md` sections 3-4; `supporting_info/README.md` S13-S18). New work is in
+`SAFARI-DA/jcm_jem_veros` (the 37-level "l37" suite; its `LESSONS_LEARNED.md`, last section). This repository is the
+record of what was tried; the drivers are left as they ran so that each kept result can be traced to its code.
+- **Kept:** the ERA5 rankings (`output/era5_candidates`, its 2026-12-09 backup, `output/era5_east`); every adjoint
+  gradient and summary (`jcm/output/fpv_*/<case>/A_gradient.npz`, `A_summary.json`); the perturbation ladders
+  (`B_*.json`); the screens' tracked tables (`output/jcm_screen/cases.json`, `*.csv`, per-case `screen.json`); the
+  13-level recovery test (`jcm/output/*_l13`); notes and figures (`review/`, `supporting_info/`).
+- **Deleted 2026-12-12 (58 GB, user-approved):** the screens' global IVT (`output/jcm_screen*/<case>/*.npz`), the
+  perturbation fields (`B_*.npz`) of the four AR-core suites, the per-case forecast output (`output/ar_core*`,
+  `jcm/output/ar_cases_peak_lead144`) and the hourly oscillation probes (`output/oscillation_probe*`). Scripts that
+  read them (`screen/collect_screen.py`, `diagnose_detection.py`, `window_gaps.py`, `tempest_compare.py`, most
+  `supporting_info/fig_*.py`, `oscillation_series.py`, `zonal_modes.py`, `compare_probe.py`,
+  `motion_vs_validity.py`, `frozen_core_check.py`) need those runs repeated before they can be rerun; the saved
+  carries on scratch (`/scratch/alpine/$USER/safari_ar/`) are purged after 90 days.
+- Stage 5 below was not done here.
+
 | Stage | Directory | Content |
 |---|---|---|
 | 1 | `era5_candidates/` | IPART on ERA5 (Oct-Mar, 2010-2023), North Pacific candidates (108), strongest first within 3 longitude regions, none with an IBTrACS cyclone within 8 deg of its axis at the peak (`tc_flag.py`, `data/ibtracs/`) -> `output/era5_candidates/ar_cases.json` |

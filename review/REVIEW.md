@@ -169,6 +169,7 @@ so the tolerance is a judgement, not a test.
 | **D.** SAFARI-DA's cases and cost, rerun here (3 cases) | box, unsmoothed | not run | not run | reduced: 0.64, 0.70 (A: 1.01, 0.95); third case unusable (below) |
 | D | tropics (within 15), unsmoothed | not run | **valid: 0.96, 1.14, 1.10** | not valid: -0.06, 0.30 |
 | D | west (100-140 E, 15-65 N), unsmoothed | not run | **valid: 0.93, 0.93** (third case: prediction negligible) | mixed: 0.46, 0.90 |
+| **E.** this repository, `ivt_ar_excess`, eastern suite (4 cases, 2026-12-09) | box, unsmoothed | valid (0.90-1.15) | valid (0.76-1.08) | not valid in 3 of 4 (-0.08, 0.00, 0.12); 0.94 in `npac_2014-11-20_18` |
 
 Configuration D (jobs 37215535-8, 2026-12-08; cases `pnw_2011-11-14`, `pnw_2012-11-11`, `socal_2018-03-14`, chosen
 because their box pattern was valid at 120 h in A) is A's experiment with the 37-level initial state and the
@@ -195,6 +196,36 @@ current stack. What it shows:
   37-level initialization in this case. Whether this affects other cases with early perturbation times
   (`npac_2013-01-14_18` and `npac_2022-02-01_00` are perturbed 16 and 12 h after initialization) is not tested.
 
+Configuration E (jobs 37372123-5, 2026-12-09; `jcm/output/fpv_ar_core_east/*/B_L*_t050.json`) is B with the cases
+selected as in `FUTURE_CHANGES.md` item 4: ERA5 core centre east of 160 W, core mean above 700 kg m-1 s-1,
+length/width >= 3, core share >= 0.9; the 12 strongest screened, 8 valid, the four strongest matched and stable
+targets run (`supporting_info/README.md`, S13). Each adjoint repeats its screen (core mean within 2e-9) and each
+perturbation run's base $J$ equals the adjoint's.
+
+| case | JCM peak (h), maximum at | $J$ | 24 h | 72 h | 120 h | predicted $\Delta J$ per K, 72 h -> 120 h |
+|---|---|---|---|---|---|---|
+| `npac_2010-10-31_00` | 180, 202 E | 298 | 0.90 | 1.08 | 0.12 | 21 -> 120 |
+| `npac_2016-11-06_12` | 144, 193 E | 276 | 0.93 | 0.99 | -0.08 | 37 -> 301 |
+| `npac_2014-11-20_18` | 132, 216 E | 204 | 1.02 | 0.94 | 0.94 | 29 -> 82 |
+| `npac_2014-12-20_00` | 150, 198 E | 100 | 1.15 | 0.76 | 0.00 | 33 -> 611 |
+
+Configuration E with a 24-h cost window (jobs 37525078 and 37534719, 2026-12-11; own adjoint and own pattern;
+`jcm/output/fpv_ar_core_w24_east`, `supporting_info/README.md` S15) leaves the 120-h result unchanged: $\rho$ at
+0.15 K is -0.11, -0.19 and 0.98 against 0.12, -0.08 and 0.94 for the 6-h window (`npac_2014-12-20_00` has no 24-h
+cost: its core does not persist over the window). A 0.001 K perturbation along the gradient changes $J$ by
+0.01-1.6 kg m-1 s-1, the same order as the 0.05-0.5 K responses of the two invalid cases.
+
+- **72 h improves on B**: 0.76-1.08 unsmoothed against 0.64-1.13, and three of four within 0.1 of 1. In
+  `npac_2014-12-20_00` the ladder is not flat (0.31, 0.76, 0.62, 0.11 at 0.05-1.5 K), so that case is marginal.
+- **120 h is not recovered**: three of four at or below 0.22 at 0.15-1.5 K. In A, 6 of 22 cases
+  are at or below 0.35 (section 2); three or more of four at that rate has probability 0.06, so the difference from
+  A is suggestive, not established, with four cases.
+- **The one valid 120-h case has the smallest growth of the predicted response** from 72 to 120 h (2.8 times,
+  against 5.7, 8.0 and 18), the easternmost maximum (216 E) and the earliest peak. In the failing cases the
+  predicted response at 120 h is 0.4-6 times $J$ per K, which the runs do not return. One case does not separate
+  these three properties.
+- In two cases the |IVT| maximum is west of 160 W (193 and 198 E) although the core centre is east of it.
+
 Sensitivity outside the box in configuration A itself is predicted but unvalidated: over the 19 saved gradients the
 tropical pattern's predicted response is 0.1-0.5 of the box's at 72 h and 0.1-0.8 at 120 h (2.7 in one case); west
 of the box (100-140 E, 15-65 N) it is mostly below 0.2 at 72 h and 0.02-3.8 at 120 h. The direct test
@@ -215,9 +246,17 @@ Set-up components, for choosing among them later:
 | land | prescribed climatology | prescribed climatology | same |
 | slabs, amplitudes | 0-10 m and 0-51 m; 0.05-1.5 K | same | same |
 
+**Recovery test (2026-12-11, `supporting_info` S18).** A's experiment was rerun for the three D cases with the
+13-level state on the current stack (R). R reproduces A: at 72 h $\rho$ agrees within 0.07 at all but one
+amplitude, and at 120 h and 0.15 K R gives 0.90, 0.85, 0.82 against A's 0.95, 1.01, 0.81 and D's 0.70, 0.64, 0.00.
+The upstream update therefore does not shorten the valid lead; the 37-level initial state changes the forecast AR
+(base cost 12-13 % different in the two `pnw` cases) and lowers the 120 h agreement, on three cases. The two
+effects of the 37-level state (a different trajectory, a different adjoint) are not separated.
+
 ## 5. Not established
 - The cause of the shorter lead: the cost window and region are excluded (section 3); cases, initial state and stack remain,
-  confounded. Configuration D's box control (one case unchanged, one a different peak) does not separate them.
+  confounded. Configuration E (eastern cases, same initial state and stack) leaves 120 h invalid in 3 of 4,
+  which points away from longitude alone, on four cases. Configuration D's box control (one case unchanged, one a different peak) does not separate them.
 - Whether perturbation times within about a day of initialization are usable with the 37-level state.
 - Tropical and western validity with smoothed patterns in configuration D, and anything at 120 h.
 - The residual 11.5-h mode; the 24-h SST-slab offset; the weak case's small-amplitude behaviour.

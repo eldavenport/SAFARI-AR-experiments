@@ -257,3 +257,62 @@
   per K) and unvalidated. Compare dJ_pred across leads before trusting a perturbation time near initialization.
 - `run_ar_peak.py` imports `ar_core_cost` (hence `ar_tools`) in every mode; the batch script now exports PYTHONPATH
   for all of them (two 20-s failures, 37209710 and 37214481).
+
+## 2026-12-09: eastern suite, screens and queues
+- **`gpu-long` is not for short jobs.** `sbatch --qos=gpu-long` refuses a run time of 24 h or less ("Error 19: The
+  requested runtime of the gpu-long QoS must be greater than 24 hour(s)", job submission of the `ar_core_east`
+  adjoints). `scontrol update jobid=<id> qos=gpu-long` on a pending job is not checked and moved the 12 screens
+  (37340831) there; that bypasses the rule and is not to be repeated. Short jobs go to `gpu-normal`.
+- **Full RTX in `gpu-normal` can be saturated for hours.** The QOS group limit is 13 full RTX cards
+  (`sacctmgr show qos gpu-normal format=GrpTRES`); with it reached, jobs pend with `QOSGrpGRES` regardless of free
+  cards. Check `squeue -p artxpro6000 -t PD` and `sprio` before estimating a start.
+- **Eastern screens: 8 of 12 valid** (6 matched to the ERA5 AR). The four invalid ones have no eligible track in
+  hours 123-216. A JCM target can begin at its main peak and then switch segment (`npac_2014-12-08_12`: core
+  centre 200 -> 222 -> 197 -> 158 E over 30 h, core share 1.0 -> 0.4); `supporting_info/S13_east_jcm_targets.png`
+  shows the main peak and 6 h either side for this check.
+- Eastern suite, four cases (jobs 37372123-5): 24 h and 72 h valid (0-51 m, 0.15 K: 0.90-1.15, 0.76-1.08), 120 h
+  valid in one of four (`review/REVIEW.md` section 4, configuration E). Selecting eastern ARs does not by itself
+  restore SAFARI-DA's 120-h validity. The predicted response's growth from 72 to 120 h (2.8 times in the valid case,
+  5.7-18 in the others) is a cheap stage-A indicator worth checking before spending perturbation runs.
+- The adjoints started 4 min after submission on full RTX `gpu-normal` (56 jobs were pending earlier that day)
+  but ran one at a time; the H200 2g tasks started within
+  40 min of release and ran up to six at once.
+- 2026-12-10, short jobs on `gpu-long` (user's decision): several cases in sequence in one job with a request just
+  over 24 h. A full RTX card can sit idle while `gpu-normal` is at its group limit of 13; `gpu-long` (group limit 5)
+  can use it. `squeue --start` and `sbatch --test-only` estimates were wrong by hours on both classes. Command:
+  `sbatch --export=NONE --job-name=t255-ar-peak-w24 --account=ucb-general --partition=artxpro6000 --qos=gpu-long
+  --nodes=1 --ntasks=1 --gres=gpu:rtx_pro_6000:1 --cpus-per-task=28 --mem=320G --time=24:05:00
+  --output=logs/%x.%j.out --wrap 'cd "${SLURM_SUBMIT_DIR}"; for i in 0 1 3 7; do SLURM_ARRAY_TASK_ID=$i bash -l
+  run_ar_peak.sbatch ar_core_w24_east || echo "CASE $i FAILED"; done'` (job 37525078 started within a minute).
+- 2026-12-11, 24-h cost window (S15): three of the four eastern cases keep a core over 24 h; at 120 h the verdicts
+  equal the 6-h cost's (two invalid, one valid). A +/-0.001 K pair costs two extra forward runs per task and shows
+  the size of the unpredictable part directly (0.01-1.6 in $J$ here); include it in any future validity test.
+  Combined perturbation job: as the adjoint command above with `--cpus-per-task=6 --mem=64G` and
+  `fpv_perturb.sbatch ar_core_w24_east window` for tasks 5 11 23 (job 37534719, 1 h 54 min on the full RTX).
+- 2026-12-11, 13-level recovery test (user): `T255_INITIAL_LEVELS=13` (t255_model.py) selects jcm's WeatherBench2
+  13-level state on the current pins; modes `run_ar_peak.sbatch lead144_l13` (cases 19, 30, 39) and
+  `fpv_perturb.sbatch lead144_l13` (tasks 3, 5, 15, 17, 33, 35; adds the +/-0.001 K pair, `T255_FPV_NOISE=1`).
+  Results in `jcm/output/ar_cases_peak_lead144_l13` and `jcm/output/fpv_lead144_l13`. Jobs 37591971-2 (adjoints, two
+  `gpu-long` RTX jobs) and 37591973-4 (ladders, `--dependency=afterany`, RTX and H200 2g). The 13-level state on
+  the current coordinates is not in `era5-cache` under the old hash (86012a3d), so the job reads WeatherBench2 again.
+- Regions (user 2026-12-11): one tropical boundary at 15 N; tropics |lat| <= 15 (all longitudes), North Pacific
+  140-250 E, 15-65 N, western Pacific 100-140 E, 15-65 N, remainder reported as a share (S17). The recovery test
+  keeps SAFARI-DA's 10-65 N box so that it is like for like.
+  Revised (user 2026-12-12): the tropical region is the tropical Pacific, not all longitudes, because the global
+  pattern already covers the rest. Proposed bounds 100-280 E, |lat| <= 15 (pending the user's confirmation).
+- 2026-12-11, recovery test result (S18): the 13-level state on the current pins reproduces SAFARI-DA's ladders
+  in all three cases (120 h, 0.15 K: 0.90, 0.85, 0.82 against 0.95, 1.01, 0.81); the 37-level state gives 0.70, 0.64
+  and an unusable gradient. The loss of valid lead in configuration D came with the initial state, not the upstream
+  update. Remaining four ladders ran as one sequential `gpu-long` RTX job (37604426, 2 h 16 min, 5.5 h pending).
+  The `scaling slope` line of `fpv_perturb.py` includes the 0.001 K pair when `T255_FPV_NOISE=1`; do not compare it
+  with slopes from runs without the pair.
+- Decision (user 2026-12-12): the 37-level initial state is kept for all new work because it is the more correct
+  state (S11: 90 % of the 18.8 h mode and 55-65 % of the 11.5 h mode removed; geopotential 48 m rms against 81 m),
+  even if the valid lead is shorter. No further 13- against 37-level tests. S18's D-against-R difference is not
+  evidence against 37 levels: the three cases were selected as valid in A (19-case median 0.58 at 120 h) and D is a
+  different forecast AR. Predicted 120 h response per K: A 25-225 (19 cases); 37-level runs 21-611 (14 runs) plus
+  one outlier, 1241 (`socal_2018-03-14`, unexplained).
+
+- 2026-12-12 (user): the coastal suite continues in SAFARI-DA/jcm_jem_veros from the 37-level state ("l37";
+  its LESSONS_LEARNED.md, last section); this repository keeps the record of the AR-core cost work. Tropical region
+  revised to the tropical Pacific, 100-280 E, 15 S-15 N, rectangular (fpv_common.REGIONS there).

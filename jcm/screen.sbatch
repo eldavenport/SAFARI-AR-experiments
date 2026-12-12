@@ -27,9 +27,11 @@ module load miniforge
 conda activate jcm-jem-veros
 unset LD_LIBRARY_PATH   # CUDA/cuDNN come from the jax[cuda12] wheels (run_ar_peak.sbatch)
 bash ./check_upstream.sh
-export T255_AR_SUITE=../output/era5_candidates
+export T255_AR_SUITE=../output/era5_candidates SCREEN_DIR=jcm_screen
+# first argument east: the eastern suite's candidates (era5_candidates/select_east.py), into ../output/jcm_screen_east
+if [[ "${1:-}" == east ]]; then export T255_AR_SUITE=../output/era5_east SCREEN_DIR=jcm_screen_east; fi
 T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID:?array job}" "$T255_AR_SUITE")
-export T255_CASE T255_OUTPUT=../output/jcm_screen/${T255_CASE}
+export T255_CASE T255_OUTPUT=../output/${SCREEN_DIR}/${T255_CASE}
 source ./data_paths.sh
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 echo "case $T255_CASE  host $(hostname)  job ${SLURM_JOB_ID}  start $(date -Is)"

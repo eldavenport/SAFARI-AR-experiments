@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import sys
 
 import pandas as pd
 
@@ -46,16 +47,20 @@ def load_screen(cand: dict, output: pathlib.Path = OUTPUT) -> dict:
 
 
 def main() -> None:
+    global CANDIDATES, OUTPUT
+    east = sys.argv[1:] == ["east"]     # the eastern suite (user 2026-12-09): every valid case, in candidate order
+    if east:
+        CANDIDATES, OUTPUT = ROOT / "output" / "era5_east" / "ar_cases.json", ROOT / "output" / "jcm_screen_east"
     cands = json.loads(CANDIDATES.read_text())["cases"]
     rows = []
     for c in cands:
-        rows.append(load_screen(c))
+        rows.append(load_screen(c, OUTPUT))
     summary = pd.DataFrame(rows)
     summary.to_csv(OUTPUT / "screen_summary.csv", index=False)
     print(summary.groupby("era5_region", sort=False).agg(candidates=("case", "size"), valid=("valid", "sum"),
                                                           matched=("matched_era5", lambda x: int(x.fillna(False).sum()))))
     print(summary[~summary.valid.astype(bool)][["case", "reason"]].to_string(index=False))
-    chosen = choose(summary)
+    chosen = summary[summary.valid.astype(bool)] if east else choose(summary)
     by_id = {c["id"]: c for c in cands}
     cases = [{**by_id[r.case], **{f"jcm_{k}": r[k] for k in ("peak_hour", "peak_time", "peak_lat", "peak_lon",
                                                                 "peak_j", "peak_threshold", "peak_core_area_km2",

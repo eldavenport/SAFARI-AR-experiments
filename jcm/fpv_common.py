@@ -44,7 +44,7 @@ LEADS_H = tuple(h for h in PEAK_MAP_LEADS_H if h <= 168)
 if EXPERIMENT in ("lead144", "ar_core"):
     LEADS_H = (24, 72, 120)
 if EXPERIMENT == "ar_core":       # AR-centric suite: the AR-core cost (ar_core_cost.py; user decision 2026-11-20)
-    from ar_core_cost import COST, screen_ids
+    from ar_core_cost import COST, SUITE_SUFFIX, WINDOW_SUFFIX, screen_ids
     # its 50 cases in the screen's order (stage-A array index = position); every one has the 1, 3 and 5-day mapped
     # states (screen peaks 123-168 h)
     CASES = screen_ids()
@@ -64,15 +64,30 @@ SLABS = {"sst": 10.0, "t050": 50.0}
 # (MODEL_SETUPS.md, shared experiment); 0.05 K is 1.6e3 x the float32 spacing at 290 K, 3.05e-5 K
 # (LESSONS_LEARNED.md 2026-10-15), so no amplitude is lost to the float32 atmosphere's rounding of SST.
 AMPLITUDES_K = (0.05, 0.15, 0.5, 1.5)
+# Window test (user, 2026-12-10; T255_FPV_WINDOW=1, fpv_perturb.py): every run's hourly |IVT| over the 24 h about the
+# peak, so that candidate costs (longer window, other regions or thresholds) are evaluated offline, and one pair at an
+# amplitude that only seeds divergence: 33 x the float32 spacing at 290 K quoted above, 50 x below the ladder.
+NOISE_AMPLITUDE_K = 1e-3
+WINDOW_HALF_H = 12.0              # as ar_landfall.HALF_WINDOW_H, SAFARI-DA's 24-h cost window
 FIELD_AMPLITUDE_K = 0.5           # the ladder member whose fields are saved (the earlier test's amplitude)
 FIELD_INTERVAL_H = 6                # hours between saved perturbation fields (user, 2026-11-02)
 PRESSURE_LEVELS_HPA = (850.0, 500.0, 300.0)   # maps of Z, T, u, v, q (user, 2026-11-02: start simple)
 _SUITE = f"_{EXPERIMENT}" if EXPERIMENT in ("lead144", "ar_core") else ""   # these suites keep their own results and states
 if EXPERIMENT == "ar_core" and COST != "ivt_ar_excess":   # T255_AR_COST=ivt_peak (ar_core_cost.py): its own directories
     _SUITE += f"_{COST}"
+if EXPERIMENT == "ar_core":
+    _SUITE += WINDOW_SUFFIX + SUITE_SUFFIX            # the eastern suite (ar_core_cost.SCREEN): its own directories
+if os.environ.get("T255_INITIAL_LEVELS") == "13":      # the 13-level initial state (t255_model): its own directories
+    _SUITE += "_l13"
 OUTPUT = pathlib.Path(f"output/fpv{_SUITE}")
 # SAFARI-AR-experiments port: own scratch root, so these runs never overwrite SAFARI-DA's saved carries
 STATE_ROOT = pathlib.Path(f"/scratch/alpine/{os.environ['USER']}/safari_ar/fpv_states{_SUITE}")   # carries at the perturbation steps (large)
+
+
+def window_field_steps(peak_hour: float, step_h: float) -> range:
+    """The steps k (step k ends at (k + 1) step_h) whose end lies in (peak - WINDOW_HALF_H, peak + WINDOW_HALF_H]."""
+    peak, half = round(peak_hour / step_h) - 1, round(WINDOW_HALF_H / step_h)
+    return range(peak - half + 1, peak + half + 1)
 
 
 def perturbation_steps(mapped: list[tuple[int, float]], block_hours: float,

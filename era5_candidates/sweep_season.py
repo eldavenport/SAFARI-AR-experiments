@@ -6,7 +6,8 @@ as a diagnostic, its straightened half-max core mean |IVT| (ar_tools.cost.core_m
 
 Output: OUTPUT/season_<first peak date>.pkl (pandas pickle: IPART record columns + track, j_core, and per track the
 threshold c (kg m-1 s-1), per record the excess integral over the level-set core (kg m-1 s-1 km2), the core's area
-(km2), the core's area-weighted centre (core_lat, core_lon) and the object's largest |IVT|).
+(km2), the core's area-weighted centre (core_lat, core_lon), the object's largest |IVT| and its place (max_lat, max_lon)
+and core_share, the core's part of the object's area at or above c).
 """
 from __future__ import annotations
 
@@ -29,6 +30,17 @@ def core_centre(core: np.ndarray, area: np.ndarray, lat: np.ndarray, lon: np.nda
         return float("nan"), float("nan")
     x = np.angle(np.sum(w.sum(axis=0) * np.exp(1j * np.deg2rad(lon))))
     return float(np.sum(w.sum(axis=1) * lat) / w.sum()), float(np.rad2deg(x) % 360.0)
+
+
+def strong_part(field: np.ndarray, mask: np.ndarray, core: np.ndarray, c: float, area: np.ndarray, lat: np.ndarray,
+                lon: np.ndarray) -> dict:
+    """Where the object's maximum is (max_lat, max_lon: the core's seed) and core_share, the core's part of the
+    object's area at or above c: 1 when the object's strong part is one piece, less when the object holds other
+    regions at or above c that are not connected to the core."""
+    j, i = np.unravel_index(np.where(mask, field, -np.inf).argmax(), field.shape)
+    strong = mask & (field >= c)
+    share = float(area[strong & core].sum() / area[strong].sum()) if strong.any() else float("nan")
+    return dict(max_lat=float(lat[j]), max_lon=float(lon[i]), core_share=share)
 
 
 def main() -> None:
@@ -57,7 +69,8 @@ def main() -> None:
             rows.append({**r.to_dict(), "track": f"{lo.astype('datetime64[D]')}_{k}", "j_core": j, "threshold": c,
                          "excess": excess[n], "core_area_km2": core_area[n],
                          "object_max": float(ivt[i][masks[n]].max()),
-                         **dict(zip(("core_lat", "core_lon"), core_centre(cores[n], area, lat, lon)))})
+                         **dict(zip(("core_lat", "core_lon"), core_centre(cores[n], area, lat, lon))),
+                         **strong_part(ivt[i], masks[n], cores[n], c, area, lat, lon)})
     out = pd.DataFrame(rows)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     path = OUTPUT / f"season_{lo.astype('datetime64[D]')}.pkl"

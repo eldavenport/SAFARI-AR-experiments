@@ -63,6 +63,12 @@ def main() -> None:
         raise SystemExit("T255_FPV_SMOOTH is for T255_EXPERIMENT=ar_core")
     if SMOOTH.endswith("km") != (BAND in f.BANDS) or (BAND and BAND not in f.BANDS):
         raise SystemExit(f"T255_FPV_BAND (one of {f.BANDS}) goes with T255_FPV_SMOOTH=<length>km, and only with it")
+    # T255_FPV_WINDOW=1 (ar_core, user 2026-12-10): run on to peak + WINDOW_HALF_H, keep every run's hourly |IVT| over
+    # the 24 h about the peak (``ivt_window``) and add the +/- NOISE_AMPLITUDE_K pair; no 6-hourly fields;
+    # B_L<h>_<slab>_window
+    WINDOW = bool(os.environ.get("T255_FPV_WINDOW"))
+    if WINDOW and (SMOOTH or not ar_core):
+        raise SystemExit("T255_FPV_WINDOW is for T255_EXPERIMENT=ar_core with stage A's pattern")
     if ar_core:   # the AR-centric suite: run_ar_peak.sbatch ar_core's results (ar_core_cost.RESULTS)
         from ar_core_cost import RESULTS
         z = np.load(RESULTS / case / "results.npz")
@@ -167,13 +173,21 @@ def main() -> None:
         return out
 
     keep = f.field_steps(k_p, last, COUPLING_HOURS)
+    window_steps = f.window_field_steps(float(summary_a["peak_hour"]), COUPLING_HOURS) if WINDOW else range(0)
+    end = max(last, window_steps[-1]) if WINDOW else last      # the cost's weights stop at ``last``
+    # T255_FPV_NOISE=1: the +/- NOISE_AMPLITUDE_K pair with the usual ladder and fields (any experiment)
+    amplitudes = ((f.NOISE_AMPLITUDE_K,) if WINDOW or os.environ.get("T255_FPV_NOISE") else ()) + tuple(f.AMPLITUDES_K)
 
     def run(carry, save_fields: bool):
         """(J, hourly integrand, saved fields, ar_core diagnostics per cost step). ar_core: ``hourly`` is the cost on
         the run's own cores at the cost's steps; ``frozen`` the base-core value (stage A's integrand)."""
         hourly, saved, extra = np.zeros(last + 1 - k_p), [], {}
-        for k in range(k_p, last + 1):
-            carry, value, fields, ivt = step(carry, jnp.int32(k))
+        for k in range(k_p, end + 1):
+            carry, value, fields, ivt = step(carry, jnp.int32(min(k, last)))
+            if k in window_steps:
+                extra.setdefault("ivt_window", []).append(np.asarray(jax.device_get(ivt), np.float32)[ai, aj])
+            if k > last:
+                continue
             hourly[k - k_p] = float(value)
             if ar_core and weights[k] > 0 and not DISC:   # ivt_peak's region is fixed: the step's value stands
                 own = following(np.asarray(jax.device_get(ivt), float), cores[core_row[k]], threshold, area, base_area)
@@ -188,7 +202,7 @@ def main() -> None:
         return J, hourly, stacked, {n: np.array(v) for n, v in extra.items()}
 
     t0 = time.time()
-    J0, hourly0, fields0, extra0 = run(start_carry, True)
+    J0, hourly0, fields0, extra0 = run(start_carry, not WINDOW)
     J0_stage_A = float(np.dot(weights[k_p:], np.asarray(a_file["hourly_J"], float)[k_p:]))
     print(f"base J = {J0:.6f} ({time.time() - t0:.0f} s); stage A {J0_stage_A:.6f}", flush=True)
     J_zero, hourly_zero, _, _ = run(model.perturbed(start_carry, np.zeros(unit.shape[:-1] + (n_layers,))), False)
@@ -201,9 +215,9 @@ def main() -> None:
         # the base run's own cores are stage A's cores, on which the two forms of the excess are the same sum
         raise RuntimeError(f"the base run's cost on its own cores {hourly0[weights[k_p:] > 0]} differs from its "
                            f"base-core value {extra0['frozen']}: not stage A's trajectory or cores")
-    for a in f.AMPLITUDES_K:
+    for a in amplitudes:
         for sign in (1, -1):
-            save = a == f.FIELD_AMPLITUDE_K
+            save = a == f.FIELD_AMPLITUDE_K and not WINDOW
             J, hourly, fields, extra = run(model.perturbed(start_carry, full(sign * a * unit)), save)
             runs[(a, sign)] = J
             arrays[f"hourly_{'p' if sign > 0 else 'm'}{a:g}"] = hourly
@@ -213,17 +227,19 @@ def main() -> None:
                 arrays[f"delta_{'p' if sign > 0 else 'm'}{a:g}__{name}"] = (x - fields0[name]).astype(np.float32)
             print(f"a = {sign * a:+g} K: J = {J:.6f}, dJ = {J - J0:+.5g} (pred {sign * a * dJ_per_K:+.5g})", flush=True)
 
-    ladder = [dict(a=a, **f.ladder_metrics(J0, runs[(a, 1)], runs[(a, -1)], a * dJ_per_K)) for a in f.AMPLITUDES_K]
+    ladder = [dict(a=a, **f.ladder_metrics(J0, runs[(a, 1)], runs[(a, -1)], a * dJ_per_K)) for a in amplitudes]
     out = dict(case=case, lead=lead, lead_h=info["lead_h"], step=k_p, slab=slab_name, task=args.task,
                job=os.environ.get("SLURM_JOB_ID"), device=jax.devices()[0].device_kind, J0=J0, J0_stage_A=J0_stage_A,
                dJ_pred_per_K=dJ_per_K, smooth=SMOOTH or None, band=BAND or None, ladder=ladder,
-               scaling_slope=f.scaling_slope(f.AMPLITUDES_K, [r["dJ_A"] for r in ladder]),
-               field_hours=[(k + 1) * COUPLING_HOURS for k in keep], wall_s=time.time() - t0)
+               scaling_slope=f.scaling_slope(amplitudes, [r["dJ_A"] for r in ladder]),
+               field_hours=[(k + 1) * COUPLING_HOURS for k in keep],
+               window_hours=[(k + 1) * COUPLING_HOURS for k in window_steps], wall_s=time.time() - t0)
     for r in ladder:
         print(f"a {r['a']:g} K: dJ_A {r['dJ_A']:+.5g}, pred {r['dJ_pred']:+.5g}, rho {r['rho']:.3f}, "
               f"eta {r['eta']:.3f}", flush=True)
     print(f"scaling slope {out['scaling_slope']:.3f}", flush=True)
-    path = f.OUTPUT / case / (f"B_L{lead}_{slab_name}" + (f"_smooth{SMOOTH}" if SMOOTH else "") + (f"_{BAND}" if BAND else ""))
+    path = f.OUTPUT / case / (f"B_L{lead}_{slab_name}" + (f"_smooth{SMOOTH}" if SMOOTH else "") + (f"_{BAND}" if BAND else "")
+                                + ("_window" if WINDOW else ""))
     np.savez(f"{path}.npz", summary=np.array(json.dumps(out)), hourly_base=hourly0,
              field_hours=np.array(out["field_hours"]), lon_atm=model.alon[ai], lat_atm=model.alat[aj],
              lon_ocn=model.olon[oi], lat_ocn=model.olat[oj], pressure_hpa=np.array(f.PRESSURE_LEVELS_HPA),

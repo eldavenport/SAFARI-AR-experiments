@@ -18,4 +18,4 @@
 set -euo pipefail
 cd /projects/$USER/SAFARI-AR-experiments/era5_candidates
 export PYTHONUNBUFFERED=1 MPLBACKEND=Agg
-/projects/$USER/software/anaconda/envs/safari-ar/bin/python -W ignore select_east.py
+/projects/$USER/software/anaconda/envs/safari-ar/bin/python -W ignore select_east.py "$@"   # --cases-only: the list without the figures

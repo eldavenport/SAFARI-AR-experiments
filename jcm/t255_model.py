@@ -119,7 +119,10 @@ def _speedy_atmosphere(condensation: dict | None):
     forcing = restrict_forcing_to_window(
         ForcingData.from_bundles(coords, surface="pd"), start, start + np.timedelta64(DAYS, "D"))
     # ERA5's 37 pressure levels, not jcm's WeatherBench2 13 (top 50 hPa, clamped above): era5_initial.py
-    initial = era5_initial_state(os.environ["T255_ERA5_INITIAL_FILE"])
+    # T255_INITIAL_LEVELS=13: jcm's WeatherBench2 13-level state, as SAFARI-DA's lead144 suite (recovery test, user
+    # 2026-12-11: does the 37-level state or the upstream update change the valid lead?)
+    initial = (era5_state(coords, START) if os.environ.get("T255_INITIAL_LEVELS") == "13"
+               else era5_initial_state(os.environ["T255_ERA5_INITIAL_FILE"]))
     atm = JCMComponent(atm_model, forcing=forcing, initial_state=initial)
     return coords, atm_model, terrain, atm
 

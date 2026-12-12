@@ -29,7 +29,10 @@ import numpy as np
 
 from ar_tools.cost import core_integrals, gaussian_cell_area, level_set_core   # PYTHONPATH: run_ar_peak.sbatch, fpv_perturb.sbatch
 
-SCREEN = pathlib.Path(__file__).resolve().parents[1] / "output" / "jcm_screen"   # screen/collect_screen.py OUTPUT
+# The screen's directory under output/ (screen/collect_screen.py OUTPUT): jcm_screen, or with
+# T255_AR_SCREEN=jcm_screen_east the eastern suite's (user 2026-12-09); its suffix names the suite's result directories.
+SCREEN = pathlib.Path(__file__).resolve().parents[1] / "output" / (os.environ.get("T255_AR_SCREEN") or "jcm_screen")
+SUITE_SUFFIX = SCREEN.name.removeprefix("jcm_screen")
 # T255_AR_COST=ivt_peak (user, 2026-12-08: "the cost SAFARI-DA on the same 4 cases"): SAFARI-DA's cost on this suite's
 # cases, trajectories and peaks, to separate the cost from the other changes between the suites (review/REVIEW.md,
 # section 3). Mean |IVT| over the cells within ar_landfall.MASK_RADIUS_KM of the core's |IVT| maximum at the peak
@@ -42,9 +45,13 @@ if COST not in COSTS:
     raise ValueError(f"T255_AR_COST={COST!r}; choose from {COSTS}")
 DISC = COST == "ivt_peak"
 # "6h window at the peak" (user, 2026-11-24; supporting_info S9); ivt_peak: 2 x ar_landfall.HALF_WINDOW_H (12 h)
-WINDOW_H = 24.0 if DISC else 6.0
+# T255_AR_WINDOW_H (user, 2026-12-10: a cost that integrates over more of the AR's passage; 24 = SAFARI-DA's window):
+# another window length for the same cost, into its own result directories (WINDOW_SUFFIX)
+_WINDOW_H = os.environ.get("T255_AR_WINDOW_H")
+WINDOW_H = float(_WINDOW_H) if _WINDOW_H else (24.0 if DISC else 6.0)
+WINDOW_SUFFIX = f"_w{WINDOW_H:g}" if _WINDOW_H else ""
 RECORD_H = 6.0   # spacing of the IPART records = screen_forecast.SCREEN_INTERVAL_H (IPART's 6-hourly time step)
-RESULTS = SCREEN.parent / ("ar_core_ivt_peak" if DISC else "ar_core")   # run_ar_peak's results.npz per case (run_ar_peak.sbatch ar_core: T255_OUTPUT)
+RESULTS = SCREEN.parent / (("ar_core_ivt_peak" if DISC else "ar_core") + WINDOW_SUFFIX + SUITE_SUFFIX)   # run_ar_peak's results.npz per case (run_ar_peak.sbatch ar_core: T255_OUTPUT)
 
 
 def screen_ids(screen: pathlib.Path = SCREEN) -> tuple[str, ...]:

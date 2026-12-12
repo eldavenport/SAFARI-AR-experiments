@@ -105,3 +105,18 @@ def test_core_centre_across_the_seam():
     y, x = core_centre(core, area, lat, lon)
     assert abs(y) < 1e-9 and min(x, 360 - x) < 1e-9
     assert np.isnan(core_centre(np.zeros_like(core), area, lat, lon)).all()
+
+
+def test_core_share_is_below_one_for_a_two_piece_object():
+    import numpy as np
+    from sweep_season import strong_part
+    lat, lon = np.arange(0.0, 5.0), np.arange(0.0, 10.0)
+    field = np.zeros((5, 10))
+    field[2, 1:4], field[2, 6:8] = 10.0, 8.0                    # two strong pieces, three and two cells
+    field[2, 2] = 12.0
+    mask, area = np.ones_like(field, bool), np.ones_like(field)
+    core = np.zeros_like(mask)
+    core[2, 1:4] = True
+    out = strong_part(field, mask, core, 6.0, area, lat, lon)
+    assert (out["max_lat"], out["max_lon"]) == (2.0, 2.0) and abs(out["core_share"] - 0.6) < 1e-12
+    assert strong_part(field, mask, core, 9.0, area, lat, lon)["core_share"] == 1.0

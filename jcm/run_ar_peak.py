@@ -113,9 +113,9 @@ SCREEN_RTOL = 16 * 2.0 ** -24
 
 def main() -> None:
     suite = pathlib.Path(AR_SUITE).name
-    if not CASE or not (suite.startswith("ar_cases_peak") or (EXPERIMENT == "ar_core" and suite == "era5_candidates")):
+    if not CASE or not (suite.startswith("ar_cases_peak") or (EXPERIMENT == "ar_core" and suite in ("era5_candidates", "era5_east"))):
         raise SystemExit("set T255_AR_SUITE to a peak suite (output/ar_cases_peak[_lead144]; with T255_EXPERIMENT=ar_core "
-                         "../output/era5_candidates) and T255_CASE to one of its cases")
+                         "../output/era5_candidates or ../output/era5_east) and T255_CASE to one of its cases")
     case = {c_["id"]: c_ for c_ in json.loads((pathlib.Path(AR_SUITE) / "ar_cases.json").read_text())["cases"]}[CASE]
     screen = screen_case(CASE) if EXPERIMENT == "ar_core" else None
     pathlib.Path(OUTPUT).mkdir(parents=True, exist_ok=True)

@@ -27,6 +27,8 @@ conda activate jcm-jem-veros
 unset LD_LIBRARY_PATH
 export T255_AR_SUITE=../output/era5_candidates
 # first argument lead144: task i = case i of output/ar_cases_peak_lead144/ar_cases.json, at its lead144 start
+# first argument east: the eastern suite's candidates (era5_candidates/select_east.py)
+if [[ "${1:-}" == east ]]; then shift; export T255_AR_SUITE=../output/era5_east; fi
 if [[ "${1:-}" == lead144 ]]; then shift; export T255_EXPERIMENT=lead144 T255_AR_SUITE=output/ar_cases_peak_lead144; fi
 T255_CASE=$(python -c "import json, sys; print(json.load(open(sys.argv[2] + '/ar_cases.json'))['cases'][int(sys.argv[1])]['id'])" "${SLURM_ARRAY_TASK_ID:?array job}" "$T255_AR_SUITE")
 export T255_CASE
